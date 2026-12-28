@@ -1,0 +1,52 @@
+<Window x:Class="PaperEdge.App.Views.QuickAddWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="452" SizeToContent="Height"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True" ResizeMode="NoResize" ShowActivated="True"
+        WindowStartupLocation="Manual" UseLayoutRounding="True"
+        FontFamily="{StaticResource AppFont}" SnapsToDevicePixels="True"
+        Title="纸边待办 · 快速记录">
+    <Grid Background="{x:Null}">
+        <Border Margin="10" CornerRadius="16" Background="{DynamicResource PaperBg}" BorderBrush="{DynamicResource PaperBorder}"
+                BorderThickness="1" Effect="{StaticResource FlyoutShadow}">
+            <Grid Margin="16,12,16,12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,8">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="3" Height="14" CornerRadius="1.5" Background="{DynamicResource Accent}" Margin="0,0,8,0" />
+                        <TextBlock Text="快速记录" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="Enter 保存 · Esc 取消" FontSize="11" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+
+                <Grid Grid.Row="1">
+                    <TextBox x:Name="QuickInputBox" Style="{StaticResource InputTextBoxStyle}" Height="42" Padding="11,0" FontSize="14"
+                             VerticalContentAlignment="Center" MaxLength="500" KeyDown="QuickInputBox_KeyDown" TextChanged="QuickInputBox_TextChanged"
+                             AutomationProperties.Name="快速记录待办" />
+                    <TextBlock Text="记一条待办…  支持 #项目 !p1 @明天18:00" IsHitTestVisible="False" Margin="12,0,8,0" VerticalAlignment="Center"
+                               FontSize="13" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style>
+                            <Style TargetType="{x:Type TextBlock}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=QuickInputBox}" Value="">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+
+                <TextBlock x:Name="ErrorText" Grid.Row="2" FontSize="11.5" Foreground="{DynamicResource Danger}" Margin="2,6,0,0"
+                           Visibility="Collapsed" TextWrapping="Wrap" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

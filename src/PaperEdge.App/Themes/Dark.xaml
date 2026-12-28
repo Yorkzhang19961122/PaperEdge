@@ -1,0 +1,44 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Warm dark-paper palette. -->
+    <SolidColorBrush x:Key="PaperBg" Color="#201C18" />
+    <SolidColorBrush x:Key="PaperBgAlt" Color="#2A251F" />
+    <SolidColorBrush x:Key="PaperBgHover" Color="#322C25" />
+    <SolidColorBrush x:Key="PaperBorder" Color="#40382F" />
+    <SolidColorBrush x:Key="Divider" Color="#352E27" />
+    <SolidColorBrush x:Key="TextPrimary" Color="#F1E9DE" />
+    <SolidColorBrush x:Key="TextSecondary" Color="#B5A999" />
+    <SolidColorBrush x:Key="TextMuted" Color="#877C6E" />
+    <SolidColorBrush x:Key="Accent" Color="#D79A70" />
+    <SolidColorBrush x:Key="AccentHover" Color="#E7AF88" />
+    <SolidColorBrush x:Key="AccentSoft" Color="#3A2E25" />
+    <SolidColorBrush x:Key="AccentOn" Color="#1F1A15" />
+    <SolidColorBrush x:Key="Danger" Color="#E27A6A" />
+    <SolidColorBrush x:Key="DangerSoft" Color="#412925" />
+    <SolidColorBrush x:Key="Gold" Color="#D6A651" />
+    <SolidColorBrush x:Key="GoldSoft" Color="#3B3121" />
+    <SolidColorBrush x:Key="Success" Color="#8FB186" />
+    <SolidColorBrush x:Key="SuccessSoft" Color="#293426" />
+    <SolidColorBrush x:Key="InputBg" Color="#2B251F" />
+    <SolidColorBrush x:Key="InputBorder" Color="#443B31" />
+    <SolidColorBrush x:Key="Scrim" Color="#99000000" />
+    <SolidColorBrush x:Key="CapsuleBg" Color="#2A241E" />
+    <SolidColorBrush x:Key="CapsuleBorder" Color="#473D32" />
+    <SolidColorBrush x:Key="ChipBg" Color="#2E2822" />
+    <SolidColorBrush x:Key="ChipSelectedBg" Color="#3D3026" />
+    <SolidColorBrush x:Key="ChipSelectedBorder" Color="#D79A70" />
+    <SolidColorBrush x:Key="ToastBg" Color="#4A3E32" />
+    <SolidColorBrush x:Key="ToastFg" Color="#F8EFE2" />
+    <SolidColorBrush x:Key="ButtonHoverBg" Color="#352E27" />
+    <SolidColorBrush x:Key="ScrollThumb" Color="#4A4035" />
+    <SolidColorBrush x:Key="ScrollThumbHover" Color="#645648" />
+    <SolidColorBrush x:Key="P0Bg" Color="#4A2A25" />
+    <SolidColorBrush x:Key="P0Fg" Color="#F08A7C" />
+    <SolidColorBrush x:Key="P1Bg" Color="#463421" />
+    <SolidColorBrush x:Key="P1Fg" Color="#E8A75C" />
+    <SolidColorBrush x:Key="P2Bg" Color="#223A44" />
+    <SolidColorBrush x:Key="P2Fg" Color="#8EC0D4" />
+    <SolidColorBrush x:Key="P3Bg" Color="#34302A" />
+    <SolidColorBrush x:Key="P3Fg" Color="#B5AA9C" />
+    <SolidColorBrush x:Key="ChipFg" Color="#D8CBBB" />
+</ResourceDictionary>

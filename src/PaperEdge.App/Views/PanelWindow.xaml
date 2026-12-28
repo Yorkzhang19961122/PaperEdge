@@ -1,0 +1,1077 @@
+<Window x:Class="PaperEdge.App.Views.PanelWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="448" MinHeight="360" SizeToContent="Height" MaxHeight="760"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True" ResizeMode="NoResize" ShowActivated="True"
+        WindowStartupLocation="Manual" UseLayoutRounding="True"
+        FontFamily="{StaticResource AppFont}" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Title="纸边待办">
+    <Window.Resources>
+        <!-- Shared row template for the todo list, completed list and search results. -->
+        <DataTemplate x:Key="TaskRowTemplate">
+            <Border x:Name="Row" CornerRadius="10" Padding="8,7,6,7" Margin="0,1"
+                    AllowDrop="True" DragOver="TaskRow_DragOver" Drop="TaskRow_Drop">
+                <Border.Style>
+                    <Style TargetType="{x:Type Border}">
+                        <Setter Property="Background" Value="Transparent" />
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource PaperBgHover}" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <CheckBox Grid.Column="0" Style="{StaticResource TaskCheckBoxStyle}" VerticalAlignment="Top" Margin="0,1,8,0"
+                              IsChecked="{Binding IsCompleted, Mode=TwoWay}"
+                              AutomationProperties.Name="完成待办" />
+
+                    <StackPanel Grid.Column="1">
+                        <TextBlock x:Name="TitleText" Text="{Binding Title}" FontSize="13" TextWrapping="Wrap"
+                                   Cursor="Hand" MouseLeftButtonUp="TaskTitle_Click" TextTrimming="CharacterEllipsis">
+                            <TextBlock.Style>
+                                <Style TargetType="{x:Type TextBlock}">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                            <Setter Property="TextDecorations" Value="Strikethrough" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <WrapPanel Margin="0,4,0,0">
+                            <!-- Completed hint (search results only) -->
+                            <Border CornerRadius="4" Padding="5,1" Margin="0,0,6,2" Background="{DynamicResource SuccessSoft}"
+                                    Visibility="{Binding CompletedBadgeVisible, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="已完成" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource Success}" />
+                            </Border>
+
+                            <!-- Priority pill -->
+                            <Border CornerRadius="4" Padding="5,1" Margin="0,0,6,2" VerticalAlignment="Center"
+                                    Visibility="{Binding HasPriority, Converter={StaticResource BoolToVisibility}}">
+                                <Border.Style>
+                                    <Style TargetType="{x:Type Border}">
+                                        <Setter Property="Background" Value="{DynamicResource P3Bg}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding PriorityKey}" Value="P0"><Setter Property="Background" Value="{DynamicResource P0Bg}" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding PriorityKey}" Value="P1"><Setter Property="Background" Value="{DynamicResource P1Bg}" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding PriorityKey}" Value="P2"><Setter Property="Background" Value="{DynamicResource P2Bg}" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding PriorityKey}" Value="P3"><Setter Property="Background" Value="{DynamicResource P3Bg}" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding PriorityLabel}" FontSize="10" FontWeight="SemiBold">
+                                    <TextBlock.Style>
+                                        <Style TargetType="{x:Type TextBlock}">
+                                            <Setter Property="Foreground" Value="{DynamicResource P3Fg}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding PriorityKey}" Value="P0"><Setter Property="Foreground" Value="{DynamicResource P0Fg}" /></DataTrigger>
+                                                <DataTrigger Binding="{Binding PriorityKey}" Value="P1"><Setter Property="Foreground" Value="{DynamicResource P1Fg}" /></DataTrigger>
+                                                <DataTrigger Binding="{Binding PriorityKey}" Value="P2"><Setter Property="Foreground" Value="{DynamicResource P2Fg}" /></DataTrigger>
+                                                <DataTrigger Binding="{Binding PriorityKey}" Value="P3"><Setter Property="Foreground" Value="{DynamicResource P3Fg}" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
+
+                            <!-- Due label -->
+                            <TextBlock Text="{Binding DueText}" FontSize="11" Margin="0,0,6,2" VerticalAlignment="Center"
+                                       Visibility="{Binding HasDue, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="{x:Type TextBlock}">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DueTone}" Value="overdue"><Setter Property="Foreground" Value="{DynamicResource Danger}" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding DueTone}" Value="today"><Setter Property="Foreground" Value="{DynamicResource Accent}" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <!-- Project -->
+                            <StackPanel Orientation="Horizontal" Margin="0,0,6,2" VerticalAlignment="Center"
+                                        Visibility="{Binding HasProject, Converter={StaticResource BoolToVisibility}}">
+                                <Ellipse Width="6" Height="6" Fill="{Binding ProjectBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                <TextBlock Text="{Binding ProjectName}" FontSize="11" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                            </StackPanel>
+
+                            <!-- Notes indicator -->
+                            <TextBlock Text="备注" FontSize="11" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,2" VerticalAlignment="Center"
+                                       Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibility}}" />
+
+                            <!-- Subtask progress / expander -->
+                            <Button Click="SubtaskExpander_Click" FocusVisualStyle="{x:Null}" Cursor="Hand" Margin="0,0,0,2"
+                                    Visibility="{Binding ShowSubtaskExpander, Converter={StaticResource BoolToVisibility}}"
+                                    AutomationProperties.Name="展开或折叠子任务">
+                                <Button.Style>
+                                    <Style TargetType="{x:Type Button}" BasedOn="{StaticResource PillButtonStyle}">
+                                        <Setter Property="Padding" Value="6,1" />
+                                        <Setter Property="FontSize" Value="11" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSubtasksExpanded}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="9" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                    <TextBlock Text="{Binding SubtaskProgressText}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+
+                        <!-- Inline subtasks -->
+                        <ItemsControl ItemsSource="{Binding Subtasks}" Margin="2,5,0,0"
+                                      Visibility="{Binding ShowSubtasks, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox Grid.Column="0" Style="{StaticResource SubtaskCheckBoxStyle}" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                  IsChecked="{Binding IsDone, Mode=TwoWay}" AutomationProperties.Name="完成子任务" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="{x:Type TextBlock}">
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                                            <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <StackPanel x:Name="Actions" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="2,0,0,0" Opacity="0.4">
+                        <Button Click="Star_Click" AutomationProperties.Name="切换星标">
+                            <Button.Style>
+                                <Style TargetType="{x:Type Button}" BasedOn="{StaticResource IconButtonStyle}">
+                                    <Setter Property="Width" Value="24" />
+                                    <Setter Property="Height" Value="24" />
+                                    <Setter Property="FontSize" Value="12" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsStarred}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource Gold}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <TextBlock Text="{Binding StarGlyph}" />
+                        </Button>
+                        <Button Style="{StaticResource IconButtonStyle}" Width="24" Height="24" FontSize="12" Content="&#xE70F;"
+                                Click="Edit_Click" AutomationProperties.Name="编辑待办" />
+                        <Button Style="{StaticResource IconButtonStyle}" Width="24" Height="24" FontSize="12" Content="&#xE74D;"
+                                Click="Delete_Click" AutomationProperties.Name="删除待办" />
+                    </StackPanel>
+
+                    <Border Grid.Column="3" Width="18" VerticalAlignment="Center" Background="Transparent" Cursor="SizeNS"
+                            Visibility="{Binding CanDrag, Converter={StaticResource BoolToVisibility}}"
+                            MouseLeftButtonDown="DragHandle_MouseLeftButtonDown" MouseMove="DragHandle_MouseMove"
+                            MouseLeftButtonUp="DragHandle_MouseLeftButtonUp" LostMouseCapture="DragHandle_LostMouseCapture"
+                            AutomationProperties.Name="拖动排序">
+                        <TextBlock Text="≡" FontSize="15" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-5,0,0" />
+                    </Border>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsMouseOver, ElementName=Row}" Value="True">
+                    <Setter TargetName="Actions" Property="Opacity" Value="1" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Background="{x:Null}">
+        <Border x:Name="Card" Margin="10" CornerRadius="18"
+                Background="{DynamicResource PaperBg}" BorderBrush="{DynamicResource PaperBorder}" BorderThickness="1"
+                Effect="{StaticResource FlyoutShadow}">
+            <Grid x:Name="CardRoot">
+
+                <!-- ============================== Main panel ============================== -->
+                <Grid x:Name="MainRoot" Margin="14,12,14,10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Header -->
+                    <Grid Grid.Row="0" Margin="2,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding DateText}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Text="{Binding HeaderSummaryText}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,3,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button Style="{StaticResource IconButtonStyle}" Content="&#xE721;" Click="Search_Click" AutomationProperties.Name="搜索待办" />
+                            <Button Click="Pin_Click" AutomationProperties.Name="固定展开">
+                                <Button.Style>
+                                    <Style TargetType="{x:Type Button}" BasedOn="{StaticResource IconButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <TextBlock Text="{Binding PinGlyph}" />
+                            </Button>
+                            <Button Style="{StaticResource IconButtonStyle}" Content="&#xE713;" Click="Settings_Click" AutomationProperties.Name="打开设置" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Tabs (hidden in search mode) -->
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,2,0,4"
+                                Visibility="{Binding ShowMainInputs, Converter={StaticResource BoolToVisibility}}">
+                        <Button Click="TodoTab_Click" AutomationProperties.Name="待办列表">
+                            <Button.Style>
+                                <Style TargetType="{x:Type Button}" BasedOn="{StaticResource PillButtonStyle}">
+                                    <Setter Property="FontSize" Value="13" />
+                                    <Setter Property="Padding" Value="11,5" />
+                                    <Setter Property="Margin" Value="0,0,4,0" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsTodoTab}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <TextBlock Text="{Binding TodoTabText}" />
+                        </Button>
+                        <Button Click="CompletedTab_Click" AutomationProperties.Name="已完成列表">
+                            <Button.Style>
+                                <Style TargetType="{x:Type Button}" BasedOn="{StaticResource PillButtonStyle}">
+                                    <Setter Property="FontSize" Value="13" />
+                                    <Setter Property="Padding" Value="11,5" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCompletedTab}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <TextBlock Text="{Binding CompletedTabText}" />
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Quick add bar: input + project / priority / due pickers + submit (hidden in search mode) -->
+                    <Border Grid.Row="2" Height="40" Margin="0,2,0,6" CornerRadius="9" BorderThickness="1"
+                            Visibility="{Binding ShowMainInputs, Converter={StaticResource BoolToVisibility}}">
+                        <Border.Style>
+                            <Style TargetType="{x:Type Border}">
+                                <Setter Property="Background" Value="{DynamicResource InputBg}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=QuickAddBox}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource PaperBg}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Grid Grid.Column="0">
+                                <TextBox x:Name="QuickAddBox" Style="{StaticResource BareTextBoxStyle}" Height="38" Padding="10,0,4,0"
+                                         VerticalContentAlignment="Center" KeyDown="QuickAddBox_KeyDown" MaxLength="500"
+                                         AutomationProperties.Name="快速添加待办" />
+                                <TextBlock Text="添加待办，Enter 保存…" IsHitTestVisible="False" Margin="10,0,6,0"
+                                           VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="{x:Type TextBlock}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Text, ElementName=QuickAddBox}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,5,0">
+                                <!-- Project picker -->
+                                <Button Click="QuickAddProject_Click" AutomationProperties.Name="选择项目">
+                                    <Button.Style>
+                                        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource PillButtonStyle}">
+                                            <Setter Property="Height" Value="28" />
+                                            <Setter Property="Padding" Value="6,0" />
+                                            <Setter Property="FontSize" Value="11.5" />
+                                            <Setter Property="Margin" Value="2,0,0,0" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasQuickAddProject}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="7" Height="7" Fill="{Binding QuickAddProjectBrush}" VerticalAlignment="Center" Margin="0,0,4,0"
+                                                 Visibility="{Binding HasQuickAddProject, Converter={StaticResource BoolToVisibility}}" />
+                                        <TextBlock Text="{Binding QuickAddProjectLabel}" MaxWidth="64" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="8" Foreground="{DynamicResource TextMuted}"
+                                                   VerticalAlignment="Center" Margin="4,1,0,0" />
+                                    </StackPanel>
+                                </Button>
+
+                                <!-- Priority picker -->
+                                <Button Click="QuickAddPriority_Click" AutomationProperties.Name="选择优先级">
+                                    <Button.Style>
+                                        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource PillButtonStyle}">
+                                            <Setter Property="Height" Value="28" />
+                                            <Setter Property="Padding" Value="6,0" />
+                                            <Setter Property="FontSize" Value="11.5" />
+                                            <Setter Property="Margin" Value="2,0,0,0" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding QuickAddPriorityKey}" Value="P0">
+                                                    <Setter Property="Background" Value="{DynamicResource P0Bg}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource P0Fg}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding QuickAddPriorityKey}" Value="P1">
+                                                    <Setter Property="Background" Value="{DynamicResource P1Bg}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource P1Fg}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding QuickAddPriorityKey}" Value="P2">
+                                                    <Setter Property="Background" Value="{DynamicResource P2Bg}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource P2Fg}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding QuickAddPriorityKey}" Value="P3">
+                                                    <Setter Property="Background" Value="{DynamicResource P3Bg}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource P3Fg}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HasQuickAddPriority}" Value="False">
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding QuickAddPriorityButtonText}" VerticalAlignment="Center" />
+                                        <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="8" Foreground="{DynamicResource TextMuted}"
+                                                   VerticalAlignment="Center" Margin="4,1,0,0" />
+                                    </StackPanel>
+                                </Button>
+
+                                <!-- Due date & reminder picker -->
+                                <Button Click="QuickAddDue_Click" AutomationProperties.Name="选择截止时间和提醒">
+                                    <Button.Style>
+                                        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource PillButtonStyle}">
+                                            <Setter Property="Height" Value="28" />
+                                            <Setter Property="Padding" Value="6,0" />
+                                            <Setter Property="FontSize" Value="11.5" />
+                                            <Setter Property="Margin" Value="2,0,0,0" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasQuickAddDue}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE787;" FontFamily="{StaticResource IconFont}" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                        <TextBlock Text="{Binding QuickAddDueButtonText}" MaxWidth="76" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="8" Foreground="{DynamicResource TextMuted}"
+                                                   VerticalAlignment="Center" Margin="4,1,0,0" />
+                                    </StackPanel>
+                                </Button>
+
+                                <!-- Submit -->
+                                <Button Style="{StaticResource PrimaryButtonStyle}" Width="30" Height="28" Padding="0" Margin="5,0,0,0"
+                                        Click="QuickAddSubmit_Click" AutomationProperties.Name="添加待办">
+                                    <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Search input -->
+                    <Grid Grid.Row="2" Margin="0,2,0,6"
+                          Visibility="{Binding ShowSearchRow, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid Grid.Column="0">
+                            <TextBox x:Name="SearchBox" Style="{StaticResource InputTextBoxStyle}" Height="36" Padding="10,0"
+                                     VerticalContentAlignment="Center" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="200" AutomationProperties.Name="搜索关键词" />
+                            <TextBlock Text="搜索标题、备注、项目、子任务…" IsHitTestVisible="False" Margin="11,0,8,0" VerticalAlignment="Center"
+                                       FontSize="12.5" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis">
+                                <TextBlock.Style>
+                                    <Style TargetType="{x:Type TextBlock}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <Button Grid.Column="1" Style="{StaticResource PillButtonStyle}" Content="取消" Click="CloseSearch_Click" Margin="6,0,0,0" FontSize="12.5" />
+                    </Grid>
+
+                    <!-- Quick-add pickers (inline panel below the quick-add bar; no popup window) -->
+                    <Grid Grid.Row="3" Margin="0,0,0,6"
+                          Visibility="{Binding IsQuickAddPickerOpen, Converter={StaticResource BoolToVisibility}}">
+                        <Border CornerRadius="12" Background="{DynamicResource PaperBgAlt}" BorderBrush="{DynamicResource PaperBorder}" BorderThickness="1" Padding="12,9,12,10">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,7">
+                                    <TextBlock Text="{Binding QuickAddPickerTitle}" Style="{StaticResource SectionLabelStyle}" FontSize="12" VerticalAlignment="Center" />
+                                    <Button HorizontalAlignment="Right" Style="{StaticResource IconButtonStyle}" Width="22" Height="22" FontSize="10"
+                                            Content="&#xE711;" Click="CloseQuickAddPicker_Click" AutomationProperties.Name="关闭选择器" />
+                                </Grid>
+
+                                <TextBlock Text="{Binding QuickAddError}" FontSize="11.5" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           Visibility="{Binding HasQuickAddError, Converter={StaticResource BoolToVisibility}}" />
+
+                                <!-- Project picker -->
+                                <Grid Visibility="{Binding ShowQuickAddProjectPicker, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel>
+                                        <ItemsControl ItemsSource="{Binding QuickAddProjectChoices}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <RadioButton Style="{StaticResource ChoiceRadioStyle}" GroupName="QuickAddProject"
+                                                                 IsChecked="{Binding IsSelected, Mode=TwoWay}" AutomationProperties.Name="{Binding Label}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Ellipse Width="7" Height="7" Fill="{Binding DotBrush}" VerticalAlignment="Center" Margin="0,0,5,0"
+                                                                     Visibility="{Binding HasDot, Converter={StaticResource BoolToVisibility}}" />
+                                                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                    </RadioButton>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Grid Margin="0,2,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="QuickAddNewProjectBox" Grid.Column="0" Style="{StaticResource InputTextBoxStyle}" Height="32" Padding="9,0"
+                                                     FontSize="12.5" MaxLength="40" Text="{Binding QuickAddNewProjectName, UpdateSourceTrigger=PropertyChanged}"
+                                                     VerticalContentAlignment="Center" KeyDown="QuickAddNewProjectBox_KeyDown" AutomationProperties.Name="快捷新建项目" />
+                                            <TextBlock Grid.Column="0" Text="没有合适的项目？输入名称快捷新建…" IsHitTestVisible="False" Margin="10,0,6,0" VerticalAlignment="Center"
+                                                       FontSize="12.5" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="{x:Type TextBlock}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Text, ElementName=QuickAddNewProjectBox}" Value="">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <Button Grid.Column="1" Style="{StaticResource SecondaryButtonStyle}" Content="新建并选择" FontSize="12" Padding="11,4" Margin="6,0,0,0"
+                                                    Click="QuickAddNewProject_Click" AutomationProperties.Name="新建并选择项目" />
+                                        </Grid>
+                                        <TextBlock Text="同名项目会直接选中已有项目。" FontSize="11" Foreground="{DynamicResource TextMuted}" Margin="0,6,0,0" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Priority picker -->
+                                <Grid Visibility="{Binding ShowQuickAddPriorityPicker, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel>
+                                        <ItemsControl ItemsSource="{Binding QuickAddPriorityChoices}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <RadioButton Style="{StaticResource PriorityChoiceRadioStyle}" GroupName="QuickAddPriority"
+                                                                 Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                                 AutomationProperties.Name="{Binding Label}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="P0 最高，P3 最低；未选择时使用输入文本中的 !p1 等标记，否则为无优先级。" FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Due date, time & reminder picker -->
+                                <Grid Visibility="{Binding ShowQuickAddDuePicker, Converter={StaticResource BoolToVisibility}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="196" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <Grid Margin="0,0,0,4">
+                                            <Button HorizontalAlignment="Left" Style="{StaticResource IconButtonStyle}" Width="24" Height="24" FontSize="10"
+                                                    Content="&#xE76B;" Click="QuickAddPrevMonth_Click" AutomationProperties.Name="上个月" />
+                                            <TextBlock Text="{Binding QuickAddCalendarMonthText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Button HorizontalAlignment="Right" Style="{StaticResource IconButtonStyle}" Width="24" Height="24" FontSize="10"
+                                                    Content="&#xE76C;" Click="QuickAddNextMonth_Click" AutomationProperties.Name="下个月" />
+                                        </Grid>
+                                        <UniformGrid Columns="7" Margin="0,0,0,2">
+                                            <TextBlock Text="一" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" />
+                                            <TextBlock Text="二" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" />
+                                            <TextBlock Text="三" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" />
+                                            <TextBlock Text="四" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" />
+                                            <TextBlock Text="五" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" />
+                                            <TextBlock Text="六" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" />
+                                            <TextBlock Text="日" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" />
+                                        </UniformGrid>
+                                        <ItemsControl ItemsSource="{Binding QuickAddCalendarDays}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Click="QuickAddCalendarDay_Click" FocusVisualStyle="{x:Null}" Cursor="Hand" Height="26" Margin="1"
+                                                            AutomationProperties.Name="选择日期">
+                                                        <Button.Template>
+                                                            <ControlTemplate TargetType="{x:Type Button}">
+                                                                <Border x:Name="Bg" CornerRadius="7" Background="Transparent">
+                                                                    <TextBlock x:Name="Day" Text="{Binding DayText}" FontSize="11.5" Foreground="{DynamicResource TextPrimary}"
+                                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                </Border>
+                                                                <ControlTemplate.Triggers>
+                                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                                        <Setter TargetName="Bg" Property="Background" Value="{DynamicResource PaperBgHover}" />
+                                                                    </Trigger>
+                                                                    <DataTrigger Binding="{Binding IsCurrentMonth}" Value="False">
+                                                                        <Setter TargetName="Day" Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                                                        <Setter TargetName="Day" Property="Opacity" Value="0.55" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsToday}" Value="True">
+                                                                        <Setter TargetName="Day" Property="Foreground" Value="{DynamicResource Accent}" />
+                                                                        <Setter TargetName="Day" Property="FontWeight" Value="SemiBold" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                        <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Accent}" />
+                                                                        <Setter TargetName="Day" Property="Foreground" Value="{DynamicResource AccentOn}" />
+                                                                        <Setter TargetName="Day" Property="FontWeight" Value="SemiBold" />
+                                                                        <Setter TargetName="Day" Property="Opacity" Value="1" />
+                                                                    </DataTrigger>
+                                                                </ControlTemplate.Triggers>
+                                                            </ControlTemplate>
+                                                        </Button.Template>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                        <Grid Margin="0,0,0,3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="截止日期" Style="{StaticResource SectionLabelStyle}" VerticalAlignment="Center" Margin="0" />
+                                            <TextBlock Grid.Column="1" Text="{Binding QuickAddDueDisplayText}" FontSize="11" Foreground="{DynamicResource Accent}"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="6,0,0,0" />
+                                        </Grid>
+                                        <WrapPanel Margin="0,1,0,0">
+                                            <Button Style="{StaticResource PillButtonStyle}" Content="今天" FontSize="11" Padding="8,3" Height="26" Margin="0,0,4,4"
+                                                    Tag="today" Click="QuickAddDateQuick_Click" />
+                                            <Button Style="{StaticResource PillButtonStyle}" Content="明天" FontSize="11" Padding="8,3" Height="26" Margin="0,0,4,4"
+                                                    Tag="tomorrow" Click="QuickAddDateQuick_Click" />
+                                            <Button Style="{StaticResource PillButtonStyle}" Content="下周一" FontSize="11" Padding="8,3" Height="26" Margin="0,0,4,4"
+                                                    Tag="nextMonday" Click="QuickAddDateQuick_Click" />
+                                            <Button Style="{StaticResource PillButtonStyle}" Content="清除" FontSize="11" Padding="8,3" Height="26" Margin="0,0,4,4"
+                                                    Tag="clear" Click="QuickAddDateQuick_Click" />
+                                        </WrapPanel>
+
+                                        <TextBlock Text="时间（可选）" Style="{StaticResource SectionLabelStyle}" Margin="0,2,0,4" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <CheckBox Style="{StaticResource OptionCheckBoxStyle}" Content="具体时间" VerticalAlignment="Center" IsEnabled="{Binding QuickAddHasDue}"
+                                                      IsChecked="{Binding QuickAddHasTime, Mode=TwoWay}" />
+                                            <ComboBox x:Name="QuickAddTimeBox" Style="{StaticResource TimeComboBoxStyle}" Width="76" Height="28" Margin="8,0,0,0"
+                                                      ItemsSource="{Binding QuickAddTimeOptions}" IsEnabled="{Binding QuickAddHasTime}"
+                                                      SelectedItem="{Binding QuickAddTimeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                      AutomationProperties.Name="截止时间" />
+                                        </StackPanel>
+
+                                        <TextBlock Text="提醒" Style="{StaticResource SectionLabelStyle}" Margin="0,8,0,4" />
+                                        <ItemsControl ItemsSource="{Binding QuickAddReminderChoices}" IsEnabled="{Binding QuickAddHasDue}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <RadioButton Style="{StaticResource ChoiceRadioStyle}" GroupName="QuickAddReminder"
+                                                                 Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                                 AutomationProperties.Name="{Binding Label}" FontSize="11" Padding="6,3" Margin="0,0,4,4" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="{Binding QuickAddReminderPreview}" FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,6" />
+                                        <Button Style="{StaticResource PrimaryButtonStyle}" Content="完成" FontSize="11.5" Padding="14,5" HorizontalAlignment="Right"
+                                                Click="QuickAddDone_Click" AutomationProperties.Name="完成截止时间选择" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Project chips (two rows while collapsed, arrow chip expands all) -->
+                    <ItemsControl x:Name="ProjectChipsItems" Grid.Row="4" ItemsSource="{Binding ProjectChips}" Margin="0,0,0,2"
+                                  Visibility="{Binding ShowProjectStrip, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Click="ProjectChip_Click" FocusVisualStyle="{x:Null}" Cursor="Hand" Margin="0,0,5,4" Padding="0"
+                                        Background="Transparent" BorderThickness="0" AutomationProperties.Name="{Binding AccessibleName}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="{x:Type Button}">
+                                            <Border x:Name="Bg" CornerRadius="10" Padding="9,4" Background="{DynamicResource ChipBg}"
+                                                    BorderBrush="Transparent" BorderThickness="1">
+                                                <Grid>
+                                                    <StackPanel x:Name="RegularContent" Orientation="Horizontal">
+                                                        <Ellipse Width="7" Height="7" Fill="{Binding DotBrush}" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding Name}" FontSize="11.5" Foreground="{DynamicResource ChipFg}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="OverflowArrow" Text="{Binding OverflowGlyph}" FontFamily="{StaticResource IconFont}"
+                                                               FontSize="10" Foreground="{DynamicResource ChipFg}" Visibility="Collapsed"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bg" Property="Background" Value="{DynamicResource PaperBgHover}" />
+                                                </Trigger>
+                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                    <Setter TargetName="Bg" Property="Background" Value="{DynamicResource ChipSelectedBg}" />
+                                                    <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource ChipSelectedBorder}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsOverflow}" Value="True">
+                                                    <Setter TargetName="RegularContent" Property="Visibility" Value="Collapsed" />
+                                                    <Setter TargetName="OverflowArrow" Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Content -->
+                    <Grid Grid.Row="5" Margin="0,2,0,4">
+                        <!-- Todo groups -->
+                        <ScrollViewer x:Name="TodoScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      Focusable="False" Visibility="{Binding IsTodoVisible, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl ItemsSource="{Binding Groups}" Margin="-4,0,-2,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,1,0,3">
+                                            <Button Click="GroupHeader_Click" FocusVisualStyle="{x:Null}" Cursor="Hand" Padding="0"
+                                                    HorizontalContentAlignment="Stretch" Background="Transparent" BorderThickness="0"
+                                                    AutomationProperties.Name="折叠或展开分组">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="{x:Type Button}">
+                                                        <Border x:Name="Bg" CornerRadius="7" Padding="8,5" Background="Transparent">
+                                                            <Grid>
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <Border Width="3" Height="12" CornerRadius="1.5" Background="{Binding AccentBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                                                    <TextBlock Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                                                                    <TextBlock Text="{Binding Count}" FontSize="11" Foreground="{DynamicResource TextMuted}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                                </StackPanel>
+                                                                <TextBlock Text="{Binding ChevronGlyph}" FontFamily="{StaticResource IconFont}" FontSize="10"
+                                                                           Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                            </Grid>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource PaperBgHover}" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                            <ItemsControl ItemsSource="{Binding Tasks}" ItemTemplate="{StaticResource TaskRowTemplate}"
+                                                          Visibility="{Binding IsCollapsed, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <!-- Completed list -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                                      Visibility="{Binding IsCompletedVisible, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <Grid Margin="2,0,2,3">
+                                    <TextBlock Text="已完成事项" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                                    <Button HorizontalAlignment="Right" Style="{StaticResource PillButtonStyle}" FontSize="11" Padding="8,3"
+                                            Content="清空已完成" Click="ClearCompleted_Click"
+                                            Visibility="{Binding ShowClearCompleted, Converter={StaticResource BoolToVisibility}}" />
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding CompletedTasks}" ItemTemplate="{StaticResource TaskRowTemplate}" Margin="-4,0,-2,0" />
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Search results -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                                      Visibility="{Binding IsSearchVisible, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl ItemsSource="{Binding SearchResults}" ItemTemplate="{StaticResource TaskRowTemplate}" Margin="-4,0,-2,0" />
+                        </ScrollViewer>
+
+                        <!-- Empty states -->
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20"
+                                    Visibility="{Binding IsTodoEmpty, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="26" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" Opacity="0.8" />
+                            <TextBlock Text="没有待办" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                            <TextBlock Text="{Binding TodoEmptyHint}" FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="250" Margin="0,6,0,0" />
+                        </StackPanel>
+
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20"
+                                    Visibility="{Binding IsCompletedEmpty, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="还没有已完成的事项。" FontSize="13" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" />
+                            <TextBlock Text="勾选完成的待办会出现在这里，可随时查看或撤销。" FontSize="12" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="260" Margin="0,6,0,0" />
+                        </StackPanel>
+
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20"
+                                    Visibility="{Binding IsSearchEmpty, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="搜索" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding SearchEmptyText}" FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="260" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Footer -->
+                    <Grid Grid.Row="6" Margin="2,2,2,0">
+                        <Button HorizontalAlignment="Left" Style="{StaticResource PillButtonStyle}" FontSize="11" Padding="6,3"
+                                Click="SortMode_Click" AutomationProperties.Name="切换排序模式">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8CB;" FontFamily="{StaticResource IconFont}" FontSize="10" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                <TextBlock Text="{Binding SortModeText}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock Text="{Binding FooterInfoText}" FontSize="11" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                </Grid>
+
+                <!-- ============================== Task editor overlay ============================== -->
+                <Grid x:Name="EditorOverlay" Panel.ZIndex="20" Background="{DynamicResource Scrim}"
+                      DataContext="{Binding Editor}"
+                      Visibility="{Binding DataContext.ShowEditor, RelativeSource={RelativeSource AncestorType={x:Type Window}}, Converter={StaticResource BoolToVisibility}}">
+                    <Border Margin="12" CornerRadius="14" Background="{DynamicResource PaperBg}" BorderBrush="{DynamicResource PaperBorder}" BorderThickness="1">
+                        <Grid Margin="16,13,16,12">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0">
+                                <TextBlock Text="编辑待办" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                                <Button HorizontalAlignment="Right" Style="{StaticResource IconButtonStyle}" Content="&#xE711;" Click="CancelEditor_Click" AutomationProperties.Name="关闭编辑" />
+                            </Grid>
+
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0" Focusable="False">
+                                <StackPanel Margin="0,0,6,0">
+                                    <TextBox x:Name="EditorTitleBox" Style="{StaticResource InputTextBoxStyle}" FontSize="14" FontWeight="SemiBold"
+                                             Padding="10,8" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" MaxLength="300"
+                                             AutomationProperties.Name="待办标题" />
+
+                                    <Grid Margin="0,7,0,0">
+                                        <TextBox x:Name="NotesBox" Style="{StaticResource InputTextBoxStyle}" Height="64" Padding="10,7" FontSize="12.5"
+                                                 Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" MaxLength="5000"
+                                                 AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                                 AutomationProperties.Name="备注" />
+                                        <TextBlock Text="备注（可选）：上下文、链接、在等谁…" IsHitTestVisible="False" Margin="11,9,8,0" VerticalAlignment="Top"
+                                                   FontSize="12.5" Foreground="{DynamicResource TextMuted}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="{x:Type TextBlock}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Text, ElementName=NotesBox}" Value="">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+
+                                    <TextBlock Text="优先级" Style="{StaticResource SectionLabelStyle}" Margin="0,12,0,6" />
+                                    <ItemsControl ItemsSource="{Binding PriorityChoices}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <RadioButton Style="{StaticResource PriorityChoiceRadioStyle}" GroupName="EditorPriority"
+                                                             Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                             AutomationProperties.Name="{Binding Label}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <Grid Margin="0,6,0,6">
+                                        <TextBlock Text="截止日期" Style="{StaticResource SectionLabelStyle}" VerticalAlignment="Center" Margin="0" />
+                                        <TextBlock Text="{Binding DueDisplayText}" FontSize="12" Foreground="{DynamicResource Accent}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <WrapPanel>
+                                        <Button Style="{StaticResource PillButtonStyle}" Content="今天" FontSize="11.5" Padding="9,4" Margin="0,0,5,4"
+                                                Command="{Binding SetDateQuickCommand}" CommandParameter="today" />
+                                        <Button Style="{StaticResource PillButtonStyle}" Content="明天" FontSize="11.5" Padding="9,4" Margin="0,0,5,4"
+                                                Command="{Binding SetDateQuickCommand}" CommandParameter="tomorrow" />
+                                        <Button Style="{StaticResource PillButtonStyle}" Content="下周一" FontSize="11.5" Padding="9,4" Margin="0,0,5,4"
+                                                Command="{Binding SetDateQuickCommand}" CommandParameter="nextMonday" />
+                                        <Button Style="{StaticResource PillButtonStyle}" Content="清除" FontSize="11.5" Padding="9,4" Margin="0,0,5,4"
+                                                Command="{Binding SetDateQuickCommand}" CommandParameter="clear" />
+                                        <Button Style="{StaticResource PillButtonStyle}" FontSize="11.5" Padding="9,4" Margin="0,0,5,4"
+                                                Command="{Binding ToggleCalendarCommand}" Foreground="{DynamicResource Accent}" AutomationProperties.Name="选择日期">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE787;" FontFamily="{StaticResource IconFont}" FontSize="10" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                <TextBlock Text="选择日期" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </WrapPanel>
+
+                                    <!-- Inline calendar (no popup window) -->
+                                    <Border CornerRadius="10" Background="{DynamicResource InputBg}" BorderBrush="{DynamicResource InputBorder}" BorderThickness="1"
+                                            Padding="8,6,8,8" Margin="0,0,0,6"
+                                            Visibility="{Binding IsCalendarOpen, Converter={StaticResource BoolToVisibility}}">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,4">
+                                                <Button HorizontalAlignment="Left" Style="{StaticResource IconButtonStyle}" Width="24" Height="24" FontSize="10"
+                                                        Content="&#xE76B;" Command="{Binding PrevMonthCommand}" AutomationProperties.Name="上个月" />
+                                                <TextBlock Text="{Binding CalendarMonthText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                <Button HorizontalAlignment="Right" Style="{StaticResource IconButtonStyle}" Width="24" Height="24" FontSize="10"
+                                                        Content="&#xE76C;" Command="{Binding NextMonthCommand}" AutomationProperties.Name="下个月" />
+                                            </Grid>
+                                            <UniformGrid Columns="7" Margin="0,0,0,2">
+                                                <TextBlock Text="一" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" />
+                                                <TextBlock Text="二" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" />
+                                                <TextBlock Text="三" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" />
+                                                <TextBlock Text="四" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" />
+                                                <TextBlock Text="五" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" />
+                                                <TextBlock Text="六" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" />
+                                                <TextBlock Text="日" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" />
+                                            </UniformGrid>
+                                            <ItemsControl ItemsSource="{Binding CalendarDays}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Command="{Binding DataContext.PickCalendarDayCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}"
+                                                                CommandParameter="{Binding}" FocusVisualStyle="{x:Null}" Cursor="Hand" Height="27" Margin="1"
+                                                                AutomationProperties.Name="选择日期">
+                                                            <Button.Template>
+                                                                <ControlTemplate TargetType="{x:Type Button}">
+                                                                    <Border x:Name="Bg" CornerRadius="7" Background="Transparent">
+                                                                        <TextBlock x:Name="Day" Text="{Binding DayText}" FontSize="11.5" Foreground="{DynamicResource TextPrimary}"
+                                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource PaperBgHover}" />
+                                                                        </Trigger>
+                                                                        <DataTrigger Binding="{Binding IsCurrentMonth}" Value="False">
+                                                                            <Setter TargetName="Day" Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                                                            <Setter TargetName="Day" Property="Opacity" Value="0.55" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsToday}" Value="True">
+                                                                            <Setter TargetName="Day" Property="Foreground" Value="{DynamicResource Accent}" />
+                                                                            <Setter TargetName="Day" Property="FontWeight" Value="SemiBold" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Accent}" />
+                                                                            <Setter TargetName="Day" Property="Foreground" Value="{DynamicResource AccentOn}" />
+                                                                            <Setter TargetName="Day" Property="FontWeight" Value="SemiBold" />
+                                                                            <Setter TargetName="Day" Property="Opacity" Value="1" />
+                                                                        </DataTrigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Button.Template>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="时间与提醒" Style="{StaticResource SectionLabelStyle}" Margin="0,6,0,6" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <CheckBox Style="{StaticResource OptionCheckBoxStyle}" Content="具体时间" VerticalAlignment="Center"
+                                                  IsChecked="{Binding HasTime, Mode=TwoWay}" IsEnabled="{Binding HasDue}" />
+                                        <ComboBox x:Name="TimeBox" Style="{StaticResource TimeComboBoxStyle}" Width="80" Height="30" Margin="8,0,6,0"
+                                                  ItemsSource="{Binding TimeOptions}" IsEnabled="{Binding HasTime}"
+                                                  SelectedItem="{Binding TimeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  AutomationProperties.Name="截止时间" />
+                                        <TextBlock Text="24 小时制" FontSize="11" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding ReminderChoices}" IsEnabled="{Binding HasDue}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <RadioButton Style="{StaticResource ChoiceRadioStyle}" GroupName="EditorReminder" Content="{Binding Label}"
+                                                             IsChecked="{Binding IsSelected, Mode=TwoWay}" AutomationProperties.Name="{Binding Label}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding ReminderPreview}" FontSize="11.5" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,4" />
+
+                                    <TextBlock Text="项目" Style="{StaticResource SectionLabelStyle}" Margin="0,8,0,6" />
+                                    <ItemsControl ItemsSource="{Binding ProjectChoices}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <RadioButton Style="{StaticResource ChoiceRadioStyle}" GroupName="EditorProject"
+                                                             IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,6,6" AutomationProperties.Name="{Binding Label}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="7" Height="7" Fill="{Binding DotBrush}" VerticalAlignment="Center" Margin="0,0,5,0"
+                                                                 Visibility="{Binding HasDot, Converter={StaticResource BoolToVisibility}}" />
+                                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </RadioButton>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Grid>
+                                        <TextBox x:Name="NewProjectBox" Style="{StaticResource InputTextBoxStyle}" Height="32" Padding="9,0" FontSize="12.5" MaxLength="40"
+                                                 Text="{Binding NewProjectName, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"
+                                                 AutomationProperties.Name="新建项目" />
+                                        <TextBlock Text="或新建项目（填写后优先使用）…" IsHitTestVisible="False" Margin="10,0,6,0" VerticalAlignment="Center"
+                                                   FontSize="12.5" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Style>
+                                                <Style TargetType="{x:Type TextBlock}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Text, ElementName=NewProjectBox}" Value="">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+
+                                    <CheckBox Style="{StaticResource OptionCheckBoxStyle}" Content="标为星标（重点）" IsChecked="{Binding IsStarred, Mode=TwoWay}" Margin="0,10,0,0" />
+
+                                    <TextBlock Text="子任务" Style="{StaticResource SectionLabelStyle}" Margin="0,12,0,6" />
+                                    <ItemsControl ItemsSource="{Binding Subtasks}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,0,5">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <CheckBox Grid.Column="0" Style="{StaticResource SubtaskCheckBoxStyle}" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                              IsChecked="{Binding IsDone, Mode=TwoWay}" AutomationProperties.Name="子任务完成状态" />
+                                                    <TextBox Grid.Column="1" Style="{StaticResource InputTextBoxStyle}" Height="30" Padding="8,0" FontSize="12.5"
+                                                             Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" VerticalContentAlignment="Center" />
+                                                    <Button Grid.Column="2" Style="{StaticResource IconButtonStyle}" Width="26" Height="26" FontSize="11" Content="&#xE74D;"
+                                                            Margin="4,0,0,0" Command="{Binding DataContext.RemoveSubtaskCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}"
+                                                            CommandParameter="{Binding}" AutomationProperties.Name="删除子任务" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Grid Margin="0,1,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="NewSubtaskBox" Grid.Column="0" Style="{StaticResource InputTextBoxStyle}" Height="32" Padding="9,0" FontSize="12.5"
+                                                 MaxLength="200" Text="{Binding NewSubtaskTitle, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"
+                                                 KeyDown="NewSubtaskBox_KeyDown" AutomationProperties.Name="添加子任务" />
+                                        <TextBlock Grid.Column="0" Text="添加子任务，回车确认…" IsHitTestVisible="False" Margin="10,0,6,0" VerticalAlignment="Center"
+                                                   FontSize="12.5" Foreground="{DynamicResource TextMuted}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="{x:Type TextBlock}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Text, ElementName=NewSubtaskBox}" Value="">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <Button Grid.Column="1" Style="{StaticResource SecondaryButtonStyle}" Content="添加" FontSize="12" Padding="12,5" Margin="6,0,0,0"
+                                                Command="{Binding AddSubtaskCommand}" />
+                                    </Grid>
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <StackPanel Grid.Row="2" Margin="0,10,0,0">
+                                <TextBlock Text="{Binding ErrorMessage}" FontSize="11.5" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource SecondaryButtonStyle}" Content="取消" Click="CancelEditor_Click" Margin="0,0,8,0" />
+                                    <Button Style="{StaticResource PrimaryButtonStyle}" Content="保存" Click="SaveEditor_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- Undo snackbar -->
+                <Border Panel.ZIndex="30" Background="{DynamicResource ToastBg}" CornerRadius="10" Padding="12,6,8,6"
+                        HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,42"
+                        Visibility="{Binding IsUndoNoticeVisible, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding UndoNoticeText}" FontSize="12" Foreground="{DynamicResource ToastFg}" VerticalAlignment="Center" />
+                        <Button Style="{StaticResource PillButtonStyle}" Content="撤销" Foreground="{DynamicResource ToastFg}" FontWeight="SemiBold"
+                                FontSize="12" Padding="8,3" Margin="8,0,0,0" Click="UndoNotice_Click" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

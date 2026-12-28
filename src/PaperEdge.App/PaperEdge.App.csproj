@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>PaperEdge</AssemblyName>
+    <RootNamespace>PaperEdge.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\PaperEdge.ico</ApplicationIcon>
+    <Version>1.0.17</Version>
+    <AssemblyTitle>纸边待办</AssemblyTitle>
+    <Product>纸边待办</Product>
+    <Description>贴在屏幕边缘的轻量待办工具（PaperEdge）</Description>
+    <Copyright>PaperEdge</Copyright>
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PaperEdge.Core\PaperEdge.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\PaperEdge.ico" />
+  </ItemGroup>
+
+</Project>

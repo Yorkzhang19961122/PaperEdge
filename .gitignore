@@ -1,0 +1,11 @@
+bin/
+obj/
+.tools/
+.ui-test-data/
+.user-data-backups/
+dist/
+.verify/
+*.user
+.vs/
+*.binlog
+TestResults/

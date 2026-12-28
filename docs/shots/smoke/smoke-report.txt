@@ -1,0 +1,129 @@
+
+== Setup & seed ==
+PASS  demo seed creates 13 tasks
+PASS  demo seed creates 3 projects
+PASS  open task count is 10
+PASS  capsule count is overdue+today
+PASS  panel groups: 5
+PASS  this week group holds the two future demo tasks
+PASS  future tasks split into 明天/本周/更晚 with 更晚 collapsed
+PASS  header summary
+PASS  time dropdown offers 15-minute options and keeps off-grid times
+SHOT  01-capsule.png 68x28
+SHOT  10-panel-light.png 448x860
+
+== Quick add & undo ==
+PASS  quick add creates task
+PASS  quick add parses priority/due/reminder
+PASS  quick add reuses project
+PASS  undo removes quick-added task
+PASS  invalid quick add returns false
+
+== Quick-add composer pickers ==
+PASS  project picker opens
+SHOT  17-quickadd-project.png 448x860
+PASS  quick create project from picker
+PASS  new project created and selected
+PASS  priority picker opens
+SHOT  18-quickadd-priority.png 448x860
+PASS  priority selection applies and closes picker
+PASS  due picker opens
+PASS  calendar month navigation works
+PASS  calendar month returns
+SHOT  19-quickadd-due-empty.png 448x860
+PASS  due picker selections update the bar
+PASS  reminder preview computed
+PASS  calendar marks the chosen day
+SHOT  19b-quickadd-due-filled.png 448x860
+PASS  invalid picker time blocks add and keeps due picker open
+PASS  fixing time clears error
+PASS  quick add uses picker values
+PASS  composer resets after adding
+PASS  undo removes composed task and quick-created project
+
+== Search ==
+PASS  search is open & visible
+PASS  search finds open tasks via title/project
+PASS  search finds completed tasks and marks them
+PASS  search orders open before completed
+SHOT  11-panel-search.png 448x403
+PASS  closing search restores todo view
+
+== Completed tab ==
+PASS  completed tab lists 3 tasks
+SHOT  12-panel-completed.png 448x441
+
+== Task editor ==
+PASS  editor opens with task
+PASS  editor loads subtasks
+SHOT  13-panel-editor.png 448x860
+SHOT  14-panel-editor-calendar.png 448x860
+PASS  editor adds subtask row
+PASS  invalid time blocks save
+PASS  valid save closes editor
+PASS  editor persisted priority
+PASS  editor persisted due date/time
+PASS  editor persisted new subtask
+PASS  editor recomputed reminder
+
+== Subtask toggles ==
+PASS  subtask toggles on
+PASS  subtask toggles back off
+
+== Sorting ==
+PASS  switch to manual sort
+PASS  manual mode freezes smart order
+PASS  manual drag reorder accepted
+PASS  manual order changed
+PASS  switch back to smart sort
+
+== Hover preview ==
+PASS  peek shows five items max
+PASS  peek toggle completes task
+PASS  undo reopens task toggled from peek
+SHOT  20-peek.png 344x311
+
+== Quick capture window ==
+SHOT  30-quick-add.png 452x113
+
+== Reminders ==
+PASS  two due reminders fire
+PASS  firing clears persisted reminder
+PASS  reminder items carry project and priority
+SHOT  40-reminder.png 392x259
+PASS  snooze schedules future reminder
+PASS  reminder complete marks task done and removes it
+
+== Settings ==
+SHOT  50-settings.png 604x661
+PASS  settings toggles propagate to store
+PASS  autostart callback and setting
+PASS  settings adds project
+PASS  rename duplicate rejected
+PASS  rename succeeds
+PASS  delete project unassigns and removes
+PASS  backup command callback invoked
+PASS  open data directory callback invoked
+
+== Project chips: two rows + overflow arrow ==
+PASS  project chip strip overflows into an arrow chip
+PASS  busiest projects stay in the visible rows
+PASS  collapsed project chips take at most two rows
+SHOT  23-project-chips.png 448x860
+PASS  arrow chip expands all projects
+SHOT  23b-project-chips-expanded.png 448x860
+PASS  collapsed rows keep the selected project visible
+PASS  clicking the selected project chip again returns to 全部
+
+== Dark theme ==
+PASS  theme setting updated
+SHOT  16-panel-dark.png 448x860
+SHOT  22-quickadd-due-dark.png 448x860
+PASS  due picker closes in dark theme
+SHOT  21-peek-dark.png 344x311
+SHOT  51-settings-dark.png 604x661
+
+== Final state ==
+PASS  store still consistent
+DONE failures=0
+ALL CHECKS PASSED

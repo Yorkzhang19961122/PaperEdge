@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PaperEdge.App/PaperEdge.App.csproj" />
+    <Project Path="src/PaperEdge.Core/PaperEdge.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PaperEdge.Core.Tests/PaperEdge.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,97 @@
+<Window x:Class="PaperEdge.App.Views.CapsuleWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="68" Height="28"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True" ResizeMode="NoResize" ShowActivated="False"
+        WindowStartupLocation="Manual" Focusable="False" UseLayoutRounding="True"
+        FontFamily="{StaticResource AppFont}" SnapsToDevicePixels="True"
+        Title="纸边待办">
+    <Grid Background="{x:Null}">
+        <!-- The outer edge has square corners and no transparent margin so the tab sits flush
+             against the screen edge. The inner corners are rounded; the controller flips the
+             corners/arrow when the capsule docks on the other side. -->
+        <Border x:Name="Card" CornerRadius="13,0,0,13"
+                Background="{DynamicResource CapsuleBg}" BorderBrush="{DynamicResource CapsuleBorder}" BorderThickness="1"
+                Cursor="Hand"
+                MouseLeftButtonDown="Card_MouseLeftButtonDown"
+                MouseMove="Card_MouseMove"
+                MouseLeftButtonUp="Card_MouseLeftButtonUp"
+                MouseEnter="Card_MouseEnter"
+                MouseLeave="Card_MouseLeave"
+                MouseRightButtonUp="Card_MouseRightButtonUp"
+                LostMouseCapture="Card_LostMouseCapture"
+                AutomationProperties.Name="{Binding AccessibleName}">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="7,0,5,0">
+                <Path x:Name="HandleArrow" Width="4" Height="7" Data="M 0,0 L 4,3.5 L 0,7 Z" Stretch="Fill"
+                      VerticalAlignment="Center" Margin="0,0,4,0" RenderTransformOrigin="0.5,0.5">
+                    <Path.RenderTransform>
+                        <ScaleTransform x:Name="ArrowScale" ScaleX="1" ScaleY="1" />
+                    </Path.RenderTransform>
+                    <Path.Style>
+                        <Style TargetType="{x:Type Path}">
+                            <Setter Property="Fill" Value="{DynamicResource Accent}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasOverdue}" Value="True">
+                                    <Setter Property="Fill" Value="{DynamicResource Danger}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsZero}" Value="True">
+                                    <Setter Property="Fill" Value="{DynamicResource TextMuted}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsPanelOpen, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="True">
+                                    <Setter Property="Fill" Value="{DynamicResource Accent}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Path.Style>
+                </Path>
+                <TextBlock x:Name="CountText" Text="{Binding Count}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasOverdue}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsZero}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsPanelOpen, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock x:Name="LabelText" Text="待办" FontSize="9.5" VerticalAlignment="Center" Margin="3,1,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsZero}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsPanelOpen, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock x:Name="CollapseText" Text="收起" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"
+                           VerticalAlignment="Center" Margin="4,1,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPanelOpen, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

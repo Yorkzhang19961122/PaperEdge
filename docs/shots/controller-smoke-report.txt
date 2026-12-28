@@ -1,0 +1,60 @@
+
+== Startup ==
+PASS  seed creates 13 tasks
+PASS  initial panel is open and visible
+PASS  capsule is visible
+PASS  capsule shows 收起 while the panel is open
+PASS  capsule is a compact edge tab
+PASS  hotkey service registered the default shortcut
+PASS  data file exists after startup
+PASS  no startup error log
+
+== Capsule click toggles the panel ==
+PASS  first click closes the panel
+PASS  capsule returns to count text after the panel closes
+PASS  second click opens the panel
+PASS  panel stays open after the activation grace period
+PASS  third click closes it again
+
+== Capsule click after an auto-close ==
+PASS  click coinciding with an auto-close does not reopen the panel
+PASS  next capsule click opens the panel normally
+PASS  panel closes again after the auto-close guard test
+
+== Hover preview timers ==
+PASS  hover timer shows the preview
+PASS  leave timer hides the preview
+
+== Preview to panel handoff ==
+PASS  preview reappears before click
+PASS  clicking the capsule from preview opens the panel
+PASS  opening the panel hides the preview
+PASS  panel closes before drag test
+
+== Capsule drag docking ==
+PASS  drag to the left half snaps to the left edge
+PASS  capsule sits flush on the left work-area edge
+PASS  capsule rounds its inner corners on the left edge
+PASS  drag to the right half snaps back to the right edge
+PASS  capsule sits flush on the right work-area edge
+PASS  capsule rounds its inner corners on the right edge
+
+== Capsule still clickable after drag ==
+PASS  panel opens after dragging the capsule
+PASS  panel view model still shows the seeded tasks
+
+== Panel top stays fixed while content height changes ==
+PASS  panel reopens near the top for the top-anchor test
+PASS  priority picker grows the panel without moving its top
+PASS  due calendar grows the panel without moving its top
+PASS  selecting a date keeps the panel top fixed
+PASS  closing the picker keeps the panel top fixed
+
+== Save & dispose ==
+PASS  dispose closed the panel window
+PASS  dispose closed the preview window
+PASS  dispose closed the capsule window
+PASS  data file is valid after dispose
+PASS  no error log after controller smoke
+
+CONTROLLER SMOKE: ALL CHECKS PASSED
