@@ -157,7 +157,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\dn.ps1 build src
 2. 更新 `docs/CHANGELOG.md`，同步 README / 相应用户与架构文档；
 3. 运行 Build/Test 与两种冒烟；
 4. 请用户退出应用，执行 Publish，核对数据快照/恢复与任务数，重新生成截图；
-5. 检查 `git status` / `git diff --cached`，确认无用户数据、日志、`.tools`、`dist`、`.verify` 后提交。远程仓库/凭据需用户提供，当前仓库未配置远程。
+5. 检查 `git status` / `git diff --cached`，确认无用户数据、日志、`.tools`、`dist`、`.verify` 后提交并推送。远程已配置为 [`Yorkzhang19961122/PaperEdge`](https://github.com/Yorkzhang19961122/PaperEdge)，`main` 跟踪 `origin/main`；本机使用 `.tools\git\cmd\git.exe`（MinGit，凭据由 Git Credential Manager 保存），推送时注意设置可写 `TEMP` 并把 Git 加入 PATH（见 `AGENTS.md` §4）。
 
 ## 当前测试与已知限制
 

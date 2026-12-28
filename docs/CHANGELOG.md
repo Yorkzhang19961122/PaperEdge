@@ -17,7 +17,7 @@
   - 窗口标题：纸边待办 / 纸边待办 · 预览、快速记录、到期提醒、设置；
   - 托盘提示：纸边待办 · PaperEdge；错误对话框标题：纸边待办；设置页版本：纸边待办 1.0.17。
 - 新增面向维护者与其它 AI agent 的文档体系：`AGENTS.md`（根目录）、`docs/USER_GUIDE.md`、`docs/MODULE_DESIGN.md`、`docs/ARCHITECTURE.md`、`docs/CHANGELOG.md`（本文件）；重写 `README.md` 为入口总览；同步更新 `docs/PRD.md`。
-- 初始化本地 Git 仓库并完成首次提交（不包含 `dist/`、`.tools/`、`.user-data-backups/`、日志和真实用户数据）。
+- 初始化 Git 仓库并接入 GitHub 远程 [`Yorkzhang19961122/PaperEdge`](https://github.com/Yorkzhang19961122/PaperEdge)，推送 `main`（首个代码提交 `d1e688c`，基于远程占位 README 的初始提交 `b8a162c`；不包含 `dist/`、`.tools/`、`.user-data-backups/`、日志和真实用户数据）。
 - **功能行为不变**：v1.0.16 的全部任务/分组/提醒/备份逻辑保持；仅产品名称、程序标识、数据默认路径和文档发生变化。单元测试 93 个、UI 冒烟 77 项、控制器冒烟 40 项全部通过；重新生成全部 UI 截图。
 
 ## v1.0.16（2026-12-24）— 再次点击已选项目恢复“全部”

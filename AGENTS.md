@@ -8,7 +8,7 @@
 - **产品**：Windows 桌面的轻量个人待办工具。贴边胶囊（约 68×28 DIP）常驻屏幕边缘，悬停出速览，点击展开 448 DIP 宽主面板；支持项目/优先级/截止时间/提醒、子任务、搜索、撤销、纸感浅/深主题；纯本地 JSON，无网络/账号/同步。
 - **技术栈**：C# / .NET 10（net10.0-windows）/ WPF + 少量 WinForms 托盘 + Win32 P/Invoke；无第三方 UI 包；xUnit 单测。目标用户为个人（研发/项目管理），单进程单用户。
 - **当前版本**：v1.0.17（改名版本，功能等同 v1.0.16）。源码项目：`PaperEdge.Core`、`PaperEdge.App`、`PaperEdge.Core.Tests`；可执行文件 `PaperEdge.exe`。
-- **当前状态**：功能已实现并验证；`dist/PaperEdge-portable/` 是可用产物，真实用户数据位于 `dist/PaperEdge-portable/data/`（旧目录 `dist/EdgeTodo-portable` 可能仍保留，不要删除或写入其数据）。本地 Git 仓库已初始化，远程尚未配置。
+- **当前状态**：功能已实现并验证；`dist/PaperEdge-portable/` 是可用产物，真实用户数据位于 `dist/PaperEdge-portable/data/`（旧目录 `dist/EdgeTodo-portable` 可能仍保留，不要删除或写入其数据）。Git 远程 `origin` = `https://github.com/Yorkzhang19961122/PaperEdge`，`main` 已跟踪并推送（本机凭据保存在 Git Credential Manager，账号 `Yorkzhang19961122`）。
 - **测试基线**：单测 **93 passed**；UI 冒烟 **77 项 / 20 张截图**；控制器冒烟 **40 项**。任何改动至少让三者保持通过并更新对应计数。
 - **用户语言**：中文。回复应简洁、具体、承认不确定；不要只给泛泛建议；涉及数据时先保证不丢数据。
 
@@ -66,7 +66,18 @@ dist/                          # 构建发布产物（gitignored，不提交）
   ```powershell
   .\.tools\git\cmd\git.exe status
   .\.tools\git\cmd\git.exe -C . log --oneline -5
+  .\.tools\git\cmd\git.exe remote -v
+  .\.tools\git\cmd\git.exe push            # 推送到 origin/main（需要可用凭据）
   ```
+  本机 `%TEMP%` 对 Git Credential Manager 不可写；执行 push 或重新登录前请设置可写 TEMP 并把 Git 加入 PATH：
+  ```powershell
+  $env:TEMP = Join-Path $PWD '.tools\tmp'; $env:TMP = $env:TEMP
+  $env:PATH = (Join-Path $PWD '.tools\git\cmd') + ';' + (Join-Path $PWD '.tools\git\usr\bin') + ';' + $env:PATH
+  .\.tools\git\cmd\git.exe push
+  # 凭据失效时重新授权（设备码流程）：
+  .\.tools\git\ucrt64\bin\git-credential-manager.exe github login --device --no-ui --username Yorkzhang19961122
+  ```
+  GCM 已保存账号 `Yorkzhang19961122` 的 GitHub 凭据；不要再把 token 写进仓库、脚本或远程 URL。
 - 构建/测试（PowerShell 5.1）：
   ```powershell
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1 -Task Restore
@@ -160,16 +171,16 @@ dist/                          # 构建发布产物（gitignored，不提交）
    - 核对 `dist\PaperEdge-portable\data\data.json` 的任务/项目数量与发布前一致（或来自旧目录的迁移）；查看 `.user-data-backups` 新快照；
    - 跑 zip 解压后的 `--ui-smoke`，确认 zip 无 `data` 目录；
    - 更新 docs/images / hero / smoke 报告；把版本号/计数/变更记录同步。
-6. **Git**：检查 `git status`；确保无 `dist/`、`.tools/`、`.user-data-backups/`、`.verify/`、真实数据；提交信息写清楚版本与用户可见变化。若用户要推送远程，先问仓库 URL/账号；当前没有远程。
+6. **Git**：检查 `git status`；确保无 `dist/`、`.tools/`、`.user-data-backups/`、`.verify/`、真实数据；提交信息写清楚版本与用户可见变化。远程 `origin` 为 `https://github.com/Yorkzhang19961122/PaperEdge`，提交后用 `git push` 推送 `main`（本机 MinGit/GCM 注意事项见 §4）。不要修改/强制推送历史；先 fetch/rebase 再 push。
 7. **向用户汇报**：中文、简洁；列出改了什么、验证结果、数据是否保留、启动路径/链接；涉及选择时给明确推荐。
 
 ## 9. 当前未完成 / 后续候选
 
 - 当前无未完成的 bug 修复；v1.0.17 仅改名/文档/Git 初始化，无功能行为变化。
-- 待用户决定：是否配置远程 Git 仓库并推送（本地仓库已初始化；远程 URL/凭据尚未提供）。
+- 远程仓库已配置并推送：`origin` = `https://github.com/Yorkzhang19961122/PaperEdge`，`main` 跟踪 `origin/main`（提交 `d1e688c` 是首个代码提交，基于 GitHub 生成的占位 README 初始提交 `b8a162c`）。
 - 已知非 v1.0 范围（不要擅自实现）：项目独立胶囊（v1.1 候选）、周报/回顾、Markdown/CSV 导入导出、多端同步/协作、重复任务/依赖、看板/甘特/日历视图、附件、插件/AI/第三方集成。
 - 已知限制/风险见 `ARCHITECTURE.md` §10（无自动更新/签名、每日备份取当天最早、15 分钟时间步长、估算标签宽度、真实鼠标物理拖拽未自动化等）。
-- 若用户后续要求“上传到 GitHub/GitLab”等：确认网络、远程地址、认证方式（不要自行猜测/写入凭据）；当前环境本地只有 MinGit，无法在没有远程地址时推送。
+- 若用户后续要求推送到其它 GitHub/GitLab 仓库：先确认新的远程地址与认证方式（不要自行猜测/写入凭据，也不要把 token 放进仓库或 URL）；继续推送当前 `origin` 时直接使用本机 MinGit + GCM（见 §4）。
 
 ## 10. 容易误操作清单
 
