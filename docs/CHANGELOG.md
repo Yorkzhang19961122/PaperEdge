@@ -1,8 +1,19 @@
 # 更新记录（Changelog）
 
 > 本文件按发布顺序记录每个版本做了什么，是 AI agent 接手时了解历史决策与回归点的第一手材料。
-> 当前版本：**v1.0.18**（2026-12-30，子任务完成保护版本）。旧版本曾使用名称 **EdgeTodo / 贴边待办**；v1.0.0–v1.0.16 的代码标识和界面名称均为 EdgeTodo，相关名称在本文件中保留为历史名称。
+> 当前版本：**v1.0.19**（2026-12-30，最后子任务完成确认框）。旧版本曾使用名称 **EdgeTodo / 贴边待办**；v1.0.0–v1.0.16 的代码标识和界面名称均为 EdgeTodo，相关名称在本文件中保留为历史名称。
 > 早期版本没有记录具体发布日期；v1.0.12 起的发布日期按工作区记录补充。
+
+## v1.0.19（2026-12-30）— 勾选最后一个子任务后弹出询问框，确认后再完成父任务
+
+- **不再静默自动完成父任务**：勾选最后一个子任务时，会弹出“所有子任务已完成”确认框，显示待办标题并询问“是否将该待办标记为完成？”；按钮“暂不完成 / 标记完成”，默认焦点在“暂不完成”，按 `Esc` 取消。
+  - 选“标记完成”：完成父任务、清提醒、从待办列表移到已完成；
+  - 选“暂不完成”：父任务保持未完成，所有子任务保持已勾选并保存；之后直接点击父任务复选框可完成（此时子任务已全部完成，无需再次确认）；
+  - 取消框打开期间禁用面板失焦自动收起；`Esc` 最先取消确认框；`Ctrl+F`/`Ctrl+Z` 在确认框打开时不生效。
+- **编辑浮层路径一致**：在编辑浮层把全部子任务勾选并保存后，编辑器关闭并弹出同一个确认框。
+- **数据层不再自动完成**：`TodoStore.SetSubtaskDone` 与 `TodoStore.UpdateTask` 不再因所有子任务完成而自动设置 `IsCompleted`；只保留“任一子任务取消勾选→重开已完成父任务”和“有未完成子任务时 `SetCompleted(..., true)` 返回 false”。全部完成后的父任务由 UI 确认后调用 `SetCompleted` 完成，仍然走 store 的完成校验与撤销栈。
+- **实现细节**：`PanelViewModel` 新增 `IsCompletionConfirmOpen / CompletionConfirmMessage / CompletionConfirmTaskId`、`ConfirmParentCompletion / CancelParentCompletion`、`CompletionConfirmFocusRequested`；`SaveEditor` 在保存后判断是否需要确认；`PanelWindow.xaml` 新增 `CompletionConfirmOverlay` 浮层（Panel.ZIndex=25）与按钮事件；`PanelWindow.xaml.cs` 处理默认焦点、Esc 和快捷键守卫；`PanelViewModel.ResetForClose`/`CanAutoCollapse` 纳入确认状态。
+- 单元测试 94 个（更新父任务/子任务/编辑测试以匹配不再自动完成、显式确认后完成）；UI 冒烟新增 5 项（最后子任务触发确认、取消保留、重新勾选再次询问、确认完成并清提醒、编辑保存后询问），共 **86 项**；真实进程 UIA 验证了勾选最后子任务弹出确认框、暂不完成、再次触发与标记完成落盘。控制器冒烟 40 项通过。数据格式无变化。
 
 ## v1.0.18（2026-12-30）— 子任务未全部完成时禁止直接关闭父任务
 

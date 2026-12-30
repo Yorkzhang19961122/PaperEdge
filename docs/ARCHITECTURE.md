@@ -1,6 +1,6 @@
 # 软件架构设计（Architecture）
 
-> 适用版本：v1.0.18（纸边待办 / PaperEdge）。面向接手维护的 AI agent，说明系统边界、运行时组件、数据流、线程/计时器、部署与关键约束。
+> 适用版本：v1.0.19（纸边待办 / PaperEdge）。面向接手维护的 AI agent，说明系统边界、运行时组件、数据流、线程/计时器、部署与关键约束。
 > 使用说明见 [`USER_GUIDE.md`](USER_GUIDE.md)，模块细则见 [`MODULE_DESIGN.md`](MODULE_DESIGN.md)，版本历史见 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ## 1. 系统定位与架构目标
@@ -255,7 +255,7 @@ _tickTimer(15s) / Start / PowerModeChanged
 
 ## 6. 数据持久化架构
 
-- 所有数据在内存 `AppData`，由 `TodoStore` 包装并维护变更/撤销；`JsonDataStore` 只负责文件。**完成状态不变量**：有未完成子任务的父任务不得直接完成；该规则在 `TodoStore.SetCompleted` 强制（返回 false、无变更、无撤销记录），各 UI 入口（面板列表、速览卡、提醒卡）只负责回退/提示/禁用；最后一个子任务完成时父任务自动完成。
+- 所有数据在内存 `AppData`，由 `TodoStore` 包装并维护变更/撤销；`JsonDataStore` 只负责文件。**完成状态不变量**：有未完成子任务的父任务不得直接完成；该规则在 `TodoStore.SetCompleted` 强制（返回 false、无变更、无撤销记录），各 UI 入口（面板列表、速览卡、提醒卡）只负责回退/提示/禁用。**v1.0.19 起，`SetSubtaskDone`/`UpdateTask` 不再静默完成父任务**：勾选最后一个子任务（或在编辑浮层保存全部子任务已完成）后，`PanelViewModel` 设置 `IsCompletionConfirmOpen` 打开面板内确认浮层；只有点击“标记完成”才调用 `SetCompleted`。确认框打开期间 `CanAutoCollapse=false`、`Esc` 优先取消；取消后父任务保持未完成且所有子任务已勾选，可直接点击父任务复选框完成。
 - `data.json` 是唯一事实来源；`data.bak.json`/`backups` 仅恢复用，不参与运行时读取（除启动恢复）。
 - 写入顺序（原子性）：临时文件 → Flush(true) → `File.Replace(temp, data.json, data.bak.json)`；不支持 Replace 的文件系统降级为 Copy + Move。读取损坏时的恢复链见 `MODULE_DESIGN.md`。
 - `schemaVersion` 保护：若磁盘的 `schemaVersion` 高于 `AppData.CurrentSchemaVersion`，`TryRead` 判定不可读（防止旧程序覆盖新版本数据）；当前版本为 1。`settingsVersion` 用于一次性默认值迁移（当前 2，v1.0.0→v1.0.1 全屏设置默认改关）。
@@ -277,6 +277,7 @@ _tickTimer(15s) / Start / PowerModeChanged
 | 撤销用 JSON 快照（25 步） | 个人待办规模小，快照实现简单可靠；只存任务/项目、不含设置；避免复杂命令逆操作 |
 | 日期分组优先规则固定 | 用户明确要求按“逾期→今天→重点→未排期→明天→本周→更晚”显示；标星未来任务仍归重点（保留既有星标语义） |
 | 项目筛选标签宽度预算式布局 | 避免自定义 Measure 控件/重布局循环；用 FormattedText 估算 + 余量保证两行；宽度变化时重算。代价：极端字体/DPI 差异可能提前收起一个项目，但不会溢出到三行 |
+| 子任务完成确认 | 最后一个子任务完成不再静默完成父任务；`TodoStore` 保持纯规则（`SetSubtaskDone`/`UpdateTask` 不自动完成父任务），UI 用面板内确认浮层；默认焦点在“暂不完成”，`Esc` 取消，打开期间禁用失焦自动收起；确认后才 `SetCompleted` |
 | 单实例用命名互斥体 + 事件 | 无需网络/套接字；按数据目录隔离；二次启动通过事件让第一实例显示面板 |
 | 前台窗口/全屏通过 Win32 检测 | WPF 无直接全屏应用检测；`FullscreenDetector` 判断无标题栏且覆盖显示器；默认关闭避免误伤 |
 | 一次性迁移 settingsVersion | 避免改变默认值影响老用户习惯；只做一次并记录版本 |
@@ -297,7 +298,7 @@ _tickTimer(15s) / Start / PowerModeChanged
 | 层 | 命令/入口 | 位置与输出 | 特征 |
 | --- | --- | --- | --- |
 | 单元测试 | `scripts/build.ps1 -Task Test` 或 `dn.ps1 test tests\PaperEdge.Core.Tests\...` | `tests/PaperEdge.Core.Tests` | 94 个 xUnit；固定时钟；不依赖 UI/磁盘真实用户数据 |
-| UI 冒烟 | `PaperEdge.exe --ui-smoke < dir>`（常放在 `.verify/` 或 `docs/shots/smoke`） | `UiSmokeRunner.cs`；20 PNG + `smoke-report.txt` | 真实 VM + 真实窗口；离屏 `RenderTargetBitmap`；不依赖屏幕/单实例；当前 82 项断言 |
+| UI 冒烟 | `PaperEdge.exe --ui-smoke < dir>`（常放在 `.verify/` 或 `docs/shots/smoke`） | `UiSmokeRunner.cs`；20 PNG + `smoke-report.txt` | 真实 VM + 真实窗口；离屏 `RenderTargetBitmap`；不依赖屏幕/单实例；当前 86 项断言 |
 | 控制器冒烟 | `PaperEdge.exe --controller-smoke <dir>` | `ControllerSmokeRunner.cs`；`controller-report.txt` | 真实 `MainController` + 窗口/托盘/热键/计时器 + 虚拟光标；输出目录下自建 `data\`，不碰真实数据；40 断言 |
 | 真实进程 UIA | 手工/脚本 | — | 验证下拉选择、键盘、单实例唤起等；真实鼠标物理悬停/拖拽仍需解锁桌面人工确认 |
 
@@ -374,7 +375,7 @@ AGENTS.md
 - **无自动更新/安装包/代码签名**：发布为绿色文件夹 + zip；SmartScreen 需手动确认。
 - **提醒仅在进程运行时触发**；退出后的到点提醒在下次启动补发。
 - **时间下拉为 15 分钟步长**：界面只能选刻钟，行内语法仍可任意分钟；历史非整刻时间编辑时保留。
-- **项目标签宽度为估算**：极端字体/DPI 下可能提前收起一个项目；如出现三行，调大 `ProjectChipExtraWidth` 或改为真实测量。当前 82 项 UI 断言中不含真实渲染三行检测，但截图与 `ActualHeight <= 70` 冒烟检查覆盖了合成场景。
+- **项目标签宽度为估算**：极端字体/DPI 下可能提前收起一个项目；如出现三行，调大 `ProjectChipExtraWidth` 或改为真实测量。当前 86 项 UI 断言中不含真实渲染三行检测，但截图与 `ActualHeight <= 70` 冒烟检查覆盖了合成场景。
 - **手动拖拽排序/胶囊物理拖拽**依赖 OLE/鼠标/真实桌面，自动化只覆盖控制器逻辑与模拟事件；修改后必须真实桌面手测。
 - **全屏检测**基于 Win32 前台窗口启发式，可能误判无边框全屏宿主；默认关闭。
 - **时区**：`ComputeReminderMoment` 使用编辑时 `now.Offset` 的固定偏移构造本地时间，跨时区旅行/夏令时切换不重新解释；当前用户在中国标准时区，影响有限。

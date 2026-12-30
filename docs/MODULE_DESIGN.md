@@ -125,9 +125,9 @@ PaperEdge.Core.Tests（xUnit，94 个用例）
 - 任务操作：
   - `AddTask`：归一化 → 解析项目（ProjectName 优先）→ 设置 SortOrder（追加）→ 计算提醒（只排未来）→ 记录 Undo → 触发 Changed/SaveRequested。
   - `AddQuickTask`：从解析结果创建（Title 为空会抛错；引用项目名）。
-  - `UpdateTask`：归一化草稿、比较字段；`NextReminderAt` 仅在到期/时间/提醒变化时重算；分组变化/子任务重开时调整 SortOrder；空值 UI 校验在 TaskEditorVm 先做。
+  - `UpdateTask`：归一化草稿、比较字段；`NextReminderAt` 仅在到期/时间/提醒变化时重算；分组变化/子任务重开时调整 SortOrder；空值 UI 校验在 TaskEditorVm 先做。**不会因为保存后所有子任务已完成而自动完成父任务**——由 `PanelViewModel.SaveEditor` 在保存后弹出确认框，用户确认再调用 `SetCompleted`。
   - `SetCompleted`：**父任务还有未完成子任务时 `SetCompleted(id, true)` 返回 `false`，不修改数据、不增加撤销步骤**；无子任务或所有子任务已完成时才允许勾选完成（全部完成后的完成只设置父任务状态）。取消完成（`completed=false`）会把所有子任务 `IsDone` 一并置空并重新打开父任务；取消完成时把 SortOrder 推到末尾；`NextReminderAt` 清空。
-  - `SetSubtaskDone`：全部子任务完成→父任务完成；取消任一子任务→父任务重开；重开时 SortOrder 推到末尾；子任务状态与父任务保持一致。
+  - `SetSubtaskDone`：**只更新子任务状态，不再自动完成父任务**——勾选最后一个子任务后由 UI 弹确认框，确认才调用 `SetCompleted`；取消任一子任务→父任务重开；重开时 SortOrder 推到末尾；子任务状态与父任务保持一致。
   - `ToggleStar`、`DeleteTask`、`ClearCompleted(projectId)`（可限项目；返回删除数；触发生命周期）、`SetSortMode`（切到 Manual 时调用 `RenumberManual`）、`MoveTask`（调用 TaskRules.MoveWithinGroup）、`SetNextReminder`（提醒服务专用，不入撤销）。
   - 项目：`GetOrCreateProject`、`RenameProject`（同名不区分大小写拒绝）、`CycleProjectColor`、`DeleteProject`（任务 ProjectId 置 null）；项目修改均入撤销栈。
 - **不变量**：`Tasks`/`Projects` 是 `Data` 的同一引用；`Undo` 会整体替换这两个列表引用（视图只通过事件刷新）；ViewModels 使用 `_store.Tasks` 每次重新枚举。ID 在实体生命周期内保持稳定。
@@ -226,7 +226,14 @@ PaperEdge.Core.Tests（xUnit，94 个用例）
   - `FitsInTwoRows` 使用 `ProjectChipWidth = 40 + UiTextMeasure.TextWidth(name, 11.5)`（溢出标签按 40）估算；实际 XAML 中 chip 宽度含 padding/border/dot/margin。
   - `UpdateProjectChipDisplay`：全部放得下→无箭头；放不下→`HasProjectChipOverflow`；收起状态从最大可见前缀向下试（末尾可见项目 + 箭头标签必须两行内），若选中项目被隐藏且可见项目数≥2 则用选中项目替换最后一个可见项目；展开状态显示全部 + 收起箭头。`IsProjectChipsExpanded` 由 `ToggleProjectChipsExpanded` 切换。
   - `SelectProject(projectId)`：项目不存在则忽略；**再次点击已选中的同一项目**把目标设为 null（回到全部）；否则切换；`Refresh`。
-- 其他命令/方法：`ShowTodoTab`、`ShowCompletedTab`、`ToggleTask/ToggleSubtask/ToggleStar/DeleteTask/ClearCompleted`、`UndoLast`、`ShowUndoNotice`、`ToggleGroup`（仅 `TaskGroup.Later` 的折叠状态持久化到 `Settings.UpcomingCollapsed`，其余只在本实例 `_collapsedGroups`）、`ToggleSortMode`、`MoveTask`、`ToggleSubtaskExpansion`、`TogglePin`、`OpenEditor/CancelEditor/SaveEditor`、`ResetForClose`（每次面板关闭时清理临时状态）。
+- 子任务完成确认（v1.0.19）：
+  - `ChangeSubtaskDone` 是列表内子任务回调的统一入口，先用 `_store.SetSubtaskDone` 保存子任务；如果刚刚勾选的是最后一个未完成子任务、且父任务原本未完成，则调用 `RequestParentCompletionConfirm`。
+  - 确认状态：`_completionConfirmTaskId`、`IsCompletionConfirmOpen`、`CompletionConfirmMessage`；`CompletionConfirmMessage` 形如 `「{标题}」下的所有子任务已全部完成，是否将该待办标记为完成？`。事件 `CompletionConfirmFocusRequested` 让 `PanelWindow` 把焦点放到“暂不完成”按钮。
+  - `ConfirmParentCompletion()`：先关闭确认状态，再调用 `_store.SetCompleted(taskId, true)`，然后聚焦快速输入；`CancelParentCompletion()`：只关闭确认状态并聚焦快速输入，父任务保持未完成。`Esc` 优先取消确认框（见 `PanelWindow.xaml.cs`）。
+  - `CanAutoCollapse` 在确认框打开期间为 false，`ResetForClose` 会关闭确认框；`Refresh` 中的 `ValidateCompletionConfirm` 在待办被删/已完成/出现未完成子任务时自动收掉确认框。
+  - `SaveEditor`：调用 `UpdateTask` 后，若原本未完成、保存成功且现在所有子任务已勾选，也会调用 `RequestParentCompletionConfirm`（编辑浮层先关闭）。
+  - `SetSubtaskDone` / `UpdateTask` 本身不再静默完成父任务；确认流程全部通过 `SetCompleted` 完成，并受“有未完成子任务不可完成”的 store 规则保护。
+- 其他命令/方法：`ShowTodoTab`、`ShowCompletedTab`、`ToggleTask/ToggleSubtask/ToggleStar/DeleteTask/ClearCompleted`、`UndoLast`、`ShowUndoNotice`、`ToggleGroup`（仅 `TaskGroup.Later` 的折叠状态持久化到 `Settings.UpcomingCollapsed`，其余只在本实例 `_collapsedGroups`）、`ToggleSortMode`、`MoveTask`、`ToggleSubtaskExpansion`、`TogglePin`、`OpenEditor/CancelEditor/SaveEditor`、`ResetForClose`（每次面板关闭时清理临时状态）、`ConfirmParentCompletion/CancelParentCompletion`。
 - 关闭面板时 `ResetForClose` 负责关闭选择器/搜索/编辑并恢复基本状态；自动收起判断 `CanAutoCollapse`。
 - 注意：`PanelViewModel` 是 `partial`，新增功能优先放在独立 partial 文件，避免主文件继续膨胀。
 
@@ -348,7 +355,7 @@ PaperEdge.Core.Tests（xUnit，94 个用例）
 ## 4. 关键规则速查（修改前先读）
 
 1. **新建/编辑任务的时间处理**：`TaskRules.ScheduleNewReminder` 只排未来时刻，不会立即提醒；打开应用时 `ReminderCenter.CheckNow` 补发已到点的持久化提醒。
-2. **完成状态与子任务**：**父任务有未完成子任务时不能直接完成**（`TodoStore.SetCompleted` 返回 false；面板复选框回退并显示底部提示；速览卡底部提示；提醒卡完成按钮禁用/拒绝且不移除提醒）；全部子任务完成→父任务自动完成；取消任一子任务→父任务重开；取消已完成父任务→清空子任务并重开；父任务重开时 SortOrder 推到最后。
+2. **完成状态与子任务**：**父任务有未完成子任务时不能直接完成**（`TodoStore.SetCompleted` 返回 false；面板复选框回退并显示底部提示；速览卡底部提示；提醒卡完成按钮禁用/拒绝且不移除提醒）。**勾选最后一个子任务或在编辑浮层保存全部子任务已完成时，父任务不会自动完成，而是弹出确认框**（`IsCompletionConfirmOpen`，按钮“暂不完成/标记完成”，默认焦点在“暂不完成”，Esc 取消）；确认后才调用 `SetCompleted` 完成父任务并清提醒；取消后父任务保持未完成，子任务保持已勾选，之后点击父任务复选框可直接完成。取消任一子任务→父任务重开；取消已完成父任务→清空子任务并重开；父任务重开时 SortOrder 推到最后。
 3. **撤销**：只包含 `Tasks + Projects`；设置和 `NextReminderAt` 不入栈；撤销后视图由 `Changed` 事件重建。
 4. **项目筛选**：项目 ID 不存在会被 `SelectProject` 忽略；删除当前筛选项目后 `Refresh` 把 `_selectedProjectId` 置 null；再次点击同一项目会清除筛选。
 5. **项目标签宽度预算**：`ProjectChipExtraWidth=40`、`OverflowChipWidth=40`、默认宽度 400 DIP；布局在 `PanelWindow.ProjectChipsItems.SizeChanged` 更新。改动标签 padding/字号/圆点/边距时必须同步该常量，否则两行可能变成三行。
@@ -396,7 +403,7 @@ PaperEdge.Core.Tests（xUnit，94 个用例）
 ## 6. 测试与已知覆盖边界
 
 - **单元测试（94）**：`tests/PaperEdge.Core.Tests/`：`TaskRulesTests`（分类、顺序、日期、排序、手动重排、周界）、`QuickAddParserTests`、`TodoSearchTests`、`TodoStoreTests`（校验、撤销、子任务、项目、提醒、store 变更）、`JsonDataStoreTests`（保存、备份、恢复、schema 检查、设置迁移）。使用固定时钟 `2026-12-21 10:00 +08:00`（`TestTime`）。
-- **UI 冒烟（82 项，20 张图）**：`UiSmokeRunner.cs`。用真实 VM/窗口离屏渲染；不依赖屏幕，可在锁屏/远程会话运行；包含日期/时间/提醒联动、项目筛选标签两行与展开/收起、再次点击恢复全部、明天/本周/更晚分组、搜索、编辑浮层、子任务及父任务完成保护（列表/速览/提醒）、排序、预览、提醒元信息、设置、主题切换等；输出到 `docs/shots/smoke/`。
+- **UI 冒烟（86 项，20 张图）**：`UiSmokeRunner.cs`。用真实 VM/窗口离屏渲染；不依赖屏幕，可在锁屏/远程会话运行；包含日期/时间/提醒联动、项目筛选标签两行与展开/收起、再次点击恢复全部、明天/本周/更晚分组、搜索、编辑浮层、子任务及父任务完成保护（列表/速览/提醒、最后子任务/编辑保存后的确认框、取消与确认、重复询问）、排序、预览、提醒元信息、设置、主题切换等；输出到 `docs/shots/smoke/`。
 - **控制器冒烟（40 项）**：`ControllerSmokeRunner.cs`。实例化真实 `MainController`（真实窗口、托盘、全局热键、计时器、存储），虚拟光标替代真实鼠标驱动控制器事件；覆盖胶囊点击/拖拽/尺寸/左右停靠翻转、面板顶部固定、悬停显示/交接、自动收起竞态、面板文案“收起”、退出清理/保存、启动参数等。输出 `controller-report.txt`。
 - **真实进程 UI Automation 手工验证过**：搜索、复选框/单选框、编辑保存、设置开关与主题切换、单实例唤起、`WM_HOTKEY` 速记、启动补提醒、快捷输入选择器（新建/选择项目、P1、日历、时间下拉选 18:30、提前 30 分钟、提交落盘与复位）。
 - **自动化未覆盖/需真实桌面人工确认**：真实鼠标物理悬停/点击/拖拽手感（冒烟会话可能处于锁屏，无法注入真实鼠标按键）；拖拽排序手柄的 OLE 拖放体验。警告：胶囊拖动/贴边由控制器逻辑覆盖，但改动后仍建议在解锁桌面手测。

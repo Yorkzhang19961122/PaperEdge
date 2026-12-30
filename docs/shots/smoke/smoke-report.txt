@@ -120,7 +120,11 @@ PASS  parent with open subtasks cannot be completed from the list
 PASS  standalone task still completes from the list
 PASS  peek also refuses an incomplete parent and shows a hint
 PASS  reminder completion is blocked while subtasks remain
-PASS  completing the last subtask completes parent and clears its reminder
+PASS  checking the last subtask asks before completing the parent
+PASS  declining the prompt leaves the parent open
+PASS  re-checking the last subtask asks again
+PASS  confirming the prompt completes the parent and clears its reminder
+PASS  saving an editor with all subtasks done asks before completing
 
 == Dark theme ==
 PASS  theme setting updated

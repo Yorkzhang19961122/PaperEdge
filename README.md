@@ -4,7 +4,7 @@
 
 ![纸边待办界面总览](docs/images/hero.png)
 
-> **v1.0.18** · Windows 10 / 11 x64 · WPF + .NET 10 LTS · 单进程常驻托盘
+> **v1.0.19** · Windows 10 / 11 x64 · WPF + .NET 10 LTS · 单进程常驻托盘
 > 旧名 EdgeTodo / 贴边待办；v1.0.17 起更名为纸边待办，英文/程序标识 **PaperEdge**。
 
 ## 文档入口
@@ -15,7 +15,7 @@
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | 使用者 / 支持 | 安装、界面操作、快捷键、分组规则、提醒、备份与恢复、常见问题 |
 | [`docs/MODULE_DESIGN.md`](docs/MODULE_DESIGN.md) | 开发者 | 各模块职责、数据模型、规则、状态机、扩展步骤、测试覆盖 |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 开发者 / 架构评审 | 组件图、启动/退出、线程/计时器、数据流、发布流程、设计取舍 |
-| [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | 所有人 | v1.0.0 → v1.0.18 每个版本做了什么、为什么 |
+| [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | 所有人 | v1.0.0 → v1.0.19 每个版本做了什么、为什么 |
 | [`docs/PRD.md`](docs/PRD.md) | 产品 / 设计 | 最初确认的产品需求与交互细节 |
 
 ## 为什么是它
@@ -36,7 +36,7 @@
 | 视图 | 固定 7 分组（更晚默认折叠）、已完成页、项目筛选（两行 + 箭头 + 再次点击已选项目恢复全部）、每个分组可折叠 |
 | 快速输入 | 回车/“+”连续录入；右侧 项目 / 优先级 / 截止时间与提醒 选择器；行内语法 `#项目 !p1 @明天18:00`；全局快捷键速记窗 |
 | 搜索 | `Ctrl+F`；匹配标题、备注、项目名、子任务；多关键词全部命中；包含已完成事项 |
-| 子任务 | 父任务显示进度；**子任务全部完成前父任务不能直接完成**（列表/速览/提醒均阻止并提示）；全部完成自动完成父任务，取消任意子项自动重开；添加未勾选子项也会重开 |
+| 子任务 | 父任务显示进度；**子任务全部完成前父任务不能直接完成**（列表/速览/提醒均阻止并提示）；**勾选最后一个子任务时弹出确认框，确认后才完成父任务**；取消任意子项自动重开；添加未勾选子项也会重开 |
 | 提醒 | 到期时/提前 10 分钟/30 分钟/1 小时/1 天；提醒卡显示每条项目与优先级；可逐条完成/稍后 10 分钟/稍后 1 小时/知道了；无具体时间按当天 09:00 |
 | 排序 | 智能排序（优先级 → 到期 → 手动顺序）与手动排序（拖拽）；切换手动时顺序不跳动；已完成按完成时间倒序 |
 | 外观 | 暖纸浅色 / 暖深色 / 跟随系统；时间选择为 15 分钟一档下拉 |
@@ -49,7 +49,7 @@
 
 | 版本 | 位置 | 说明 |
 | --- | --- | --- |
-| **绿色便携版（推荐）** | [`dist/PaperEdge-portable/PaperEdge.exe`](dist/PaperEdge-portable/PaperEdge.exe) 或 [`dist/PaperEdge-v1.0.18-win-x64-portable.zip`](dist/PaperEdge-v1.0.18-win-x64-portable.zip) | 自带全部 .NET 运行时；免安装；启动时不向 `%TEMP%` 解压；约 170 MB（zip 约 70 MB） |
+| **绿色便携版（推荐）** | [`dist/PaperEdge-portable/PaperEdge.exe`](dist/PaperEdge-portable/PaperEdge.exe) 或 [`dist/PaperEdge-v1.0.19-win-x64-portable.zip`](dist/PaperEdge-v1.0.19-win-x64-portable.zip) | 自带全部 .NET 运行时；免安装；启动时不向 `%TEMP%` 解压；约 170 MB（zip 约 70 MB） |
 | 框架依赖版 | [`dist/PaperEdge-win-x64-framework-dependent/PaperEdge.exe`](dist/PaperEdge-win-x64-framework-dependent/PaperEdge.exe) | 需要 .NET 10 Desktop Runtime (x64) |
 
 - 把**整个 `PaperEdge-portable` 文件夹**（或 zip 解压后的文件夹）放到可写位置，双击 `PaperEdge.exe`。**不要只复制 exe**。
@@ -140,13 +140,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\dn.ps1 build src
 ### 冒烟与测试
 
 ```powershell
-# UI 冒烟（离屏，真实 VM/窗口；82 项断言，20 张截图）
+# UI 冒烟（离屏，真实 VM/窗口；86 项断言，20 张截图）
 .\dist\PaperEdge-portable\PaperEdge.exe --ui-smoke .\.verify\ui
 # 控制器冒烟（真实 MainController + 虚拟光标；40 项断言）
 .\dist\PaperEdge-portable\PaperEdge.exe --controller-smoke .\.verify\controller
 ```
 
-- 当前基线：单元测试 **94 个全部通过**；UI 冒烟 **82 项 / 20 张截图**；控制器冒烟 **40 项**。
+- 当前基线：单元测试 **94 个全部通过**；UI 冒烟 **86 项 / 20 张截图**；控制器冒烟 **40 项**。
 - 测试时钟固定；输出目录自包含，不会读写正常数据目录，不参与单实例。
 - 真实进程 UIA 验证过搜索、编辑、设置、主题、单实例唤起、`WM_HOTKEY` 速记、启动补提醒、快捷输入选择器（含时间下拉选 18:30 并落盘）。真实鼠标物理悬停/拖拽手势与拖拽排序手感仍需在解锁桌面人工确认。
 - 改了 UI/行为后请同步：测试计数、`docs/shots`、`docs/images`、README/PRD/AGENTS/CHANGELOG 和版本号。
@@ -161,12 +161,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\dn.ps1 build src
 
 ## 当前测试与已知限制
 
-- 94 个 Core 单测（分组边界含周日跨周、解析、搜索、store、备份/恢复、设置迁移）；82 项 UI 冒烟；40 项控制器冒烟。
+- 94 个 Core 单测（分组边界含周日跨周、解析、搜索、store、备份/恢复、设置迁移）；86 项 UI 冒烟；40 项控制器冒烟。
 - 无自动更新/安装包/代码签名；提醒仅在程序运行时触发（下次启动会补发已到点提醒）；每日备份是当天最早版本；时间下拉为 15 分钟步长（行内语法仍可任意分钟）；项目标签宽度为估算。
 - 完整限制见 `ARCHITECTURE.md` §10 与 `USER_GUIDE.md` §9。
 
 ## 交付记录
 
-- 可执行文件（均需保留所在文件夹）：[`dist/PaperEdge-portable/PaperEdge.exe`](dist/PaperEdge-portable/PaperEdge.exe)（推荐）、[`dist/PaperEdge-v1.0.18-win-x64-portable.zip`](dist/PaperEdge-v1.0.18-win-x64-portable.zip)、[`dist/PaperEdge-win-x64-framework-dependent/PaperEdge.exe`](dist/PaperEdge-win-x64-framework-dependent/PaperEdge.exe)。
+- 可执行文件（均需保留所在文件夹）：[`dist/PaperEdge-portable/PaperEdge.exe`](dist/PaperEdge-portable/PaperEdge.exe)（推荐）、[`dist/PaperEdge-v1.0.19-win-x64-portable.zip`](dist/PaperEdge-v1.0.19-win-x64-portable.zip)、[`dist/PaperEdge-win-x64-framework-dependent/PaperEdge.exe`](dist/PaperEdge-win-x64-framework-dependent/PaperEdge.exe)。
 - 变更历史：[`docs/CHANGELOG.md`](docs/CHANGELOG.md)；产品需求：[`docs/PRD.md`](docs/PRD.md)；截图与报告：[`docs/images`](docs/images)、[`docs/shots`](docs/shots)。
 - 旧名说明：v1.0.0–v1.0.16 叫 EdgeTodo / 贴边待办；旧 `dist/EdgeTodo-portable` 目录在 v1.0.17 迁移后默认保留，仅作备份/对照，请使用新的 `PaperEdge` 目录与 `PaperEdge.exe`。

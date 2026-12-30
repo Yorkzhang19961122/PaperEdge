@@ -54,6 +54,7 @@ public partial class PanelWindow : Window
             _vm.SearchFocusRequested -= FocusSearch;
             _vm.EditorFocusRequested -= FocusEditorTitle;
             _vm.QuickAddFocusRequested -= FocusQuickAdd;
+            _vm.CompletionConfirmFocusRequested -= FocusCompletionConfirmCancel;
         }
 
         _vm = vm;
@@ -62,6 +63,7 @@ public partial class PanelWindow : Window
             _vm.SearchFocusRequested += FocusSearch;
             _vm.EditorFocusRequested += FocusEditorTitle;
             _vm.QuickAddFocusRequested += FocusQuickAdd;
+            _vm.CompletionConfirmFocusRequested += FocusCompletionConfirmCancel;
             if (ProjectChipsItems.ActualWidth > 0) _vm.UpdateProjectChipLayoutWidth(ProjectChipsItems.ActualWidth);
         }
     }
@@ -138,6 +140,12 @@ public partial class PanelWindow : Window
 
         if (e.Key == Key.Escape)
         {
+            if (_vm.IsCompletionConfirmOpen)
+            {
+                _vm.CancelParentCompletion();
+                e.Handled = true;
+                return;
+            }
             if (QuickAddTimeBox.IsDropDownOpen)
             {
                 QuickAddTimeBox.IsDropDownOpen = false;
@@ -160,7 +168,7 @@ public partial class PanelWindow : Window
 
         if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
         {
-            if (!_vm.IsEditorOpen)
+            if (!_vm.IsEditorOpen && !_vm.IsCompletionConfirmOpen)
             {
                 _vm.OpenSearch();
                 e.Handled = true;
@@ -168,7 +176,7 @@ public partial class PanelWindow : Window
             return;
         }
 
-        if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && !_vm.IsEditorOpen)
+        if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && !_vm.IsEditorOpen && !_vm.IsCompletionConfirmOpen)
         {
             if (Keyboard.FocusedElement is not TextBoxBase)
             {
@@ -323,7 +331,18 @@ public partial class PanelWindow : Window
         if (_vm is not null && TaskOf(sender) is { } task) _vm.DeleteTask(task.Id);
     }
 
-    // ------------------------------------------------------------------ editor buttons
+    // ------------------------------------------------------------------ completion confirmation / editor buttons
+
+    private void FocusCompletionConfirmCancel() => Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+    {
+        if (_vm is null || !_vm.IsCompletionConfirmOpen) return;
+        CompletionConfirmCancelButton.Focus();
+        Keyboard.Focus(CompletionConfirmCancelButton);
+    }));
+
+    private void ConfirmParentCompletion_Click(object sender, RoutedEventArgs e) => _vm?.ConfirmParentCompletion();
+
+    private void CancelParentCompletion_Click(object sender, RoutedEventArgs e) => _vm?.CancelParentCompletion();
 
     private void CancelEditor_Click(object sender, RoutedEventArgs e) => _vm?.CancelEditor();
 

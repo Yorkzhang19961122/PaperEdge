@@ -359,13 +359,11 @@ public sealed class TodoStore
             var reopenedBySubtasks = false;
             if (newSubtasks.Count > 0)
             {
+                // All subtasks being checked no longer completes the parent silently; the UI
+                // asks the user first (see PanelViewModel.RequestParentCompletionConfirm).
+                // Unchecking any subtask still reopens a completed parent.
                 var allDone = newSubtasks.All(s => s.IsDone);
-                if (allDone && !task.IsCompleted)
-                {
-                    task.IsCompleted = true;
-                    task.CompletedAt = now;
-                }
-                else if (!allDone && task.IsCompleted)
+                if (!allDone && task.IsCompleted)
                 {
                     task.IsCompleted = false;
                     task.CompletedAt = null;
@@ -404,8 +402,8 @@ public sealed class TodoStore
 
     /// <summary>
     /// Checks or unchecks a parent task. A parent with any open subtask cannot be completed
-    /// directly (complete the subtasks first; the last one auto-completes the parent).
-    /// Unchecking a completed parent reopens it and clears its subtasks.
+    /// directly; after all subtasks are checked the UI asks the user before calling this to
+    /// complete the parent. Unchecking a completed parent reopens it and clears its subtasks.
     /// </summary>
     public bool SetCompleted(string id, bool completed)
     {
@@ -429,7 +427,10 @@ public sealed class TodoStore
         });
     }
 
-    /// <summary>Toggles one subtask and keeps the parent completion state consistent.</summary>
+    /// <summary>
+    /// Toggles one subtask. Unchecking any subtask reopens a completed parent; checking the
+    /// last subtask leaves the parent open so the UI can ask whether to complete it.
+    /// </summary>
     public bool SetSubtaskDone(string taskId, string subtaskId, bool done)
     {
         return Mutate("更新子任务", () =>
@@ -446,13 +447,7 @@ public sealed class TodoStore
             if (task.Subtasks.Count > 0)
             {
                 var allDone = task.Subtasks.All(s => s.IsDone);
-                if (allDone && !task.IsCompleted)
-                {
-                    task.IsCompleted = true;
-                    task.CompletedAt = now;
-                    task.NextReminderAt = null;
-                }
-                else if (!allDone && task.IsCompleted)
+                if (!allDone && task.IsCompleted)
                 {
                     task.IsCompleted = false;
                     task.CompletedAt = null;

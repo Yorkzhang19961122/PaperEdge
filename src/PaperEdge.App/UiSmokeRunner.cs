@@ -486,9 +486,37 @@ internal static class UiSmokeRunner
 
         var openSubtask = guardedParent.Subtasks.Single(s => !s.IsDone);
         guardVm.ToggleSubtask(guardedParent.Id, openSubtask.Id);
-        Check("completing the last subtask completes parent and clears its reminder",
-            guardedParent.IsCompleted && guardReminders.Items.All(i => i.TaskId != guardedParent.Id) &&
+        Check("checking the last subtask asks before completing the parent",
+            openSubtask.IsDone && !guardedParent.IsCompleted && guardVm.IsCompletionConfirmOpen &&
+            guardVm.CompletionConfirmMessage.Contains("所有子任务已全部完成") &&
+            guardVm.CompletionConfirmMessage.Contains("带子任务的待办"),
+            $"open={guardVm.IsCompletionConfirmOpen},completed={guardedParent.IsCompleted},message={guardVm.CompletionConfirmMessage}");
+        guardVm.CancelParentCompletion();
+        Check("declining the prompt leaves the parent open",
+            !guardVm.IsCompletionConfirmOpen && !guardedParent.IsCompleted);
+
+        guardVm.ToggleSubtask(guardedParent.Id, openSubtask.Id);
+        guardVm.ToggleSubtask(guardedParent.Id, openSubtask.Id);
+        Check("re-checking the last subtask asks again",
+            guardVm.IsCompletionConfirmOpen && !guardedParent.IsCompleted && openSubtask.IsDone);
+        guardVm.ConfirmParentCompletion();
+        Check("confirming the prompt completes the parent and clears its reminder",
+            !guardVm.IsCompletionConfirmOpen && guardedParent.IsCompleted &&
+            guardReminders.Items.All(i => i.TaskId != guardedParent.Id) &&
             guardVm.Groups.SelectMany(g => g.Tasks).All(t => t.Id != guardedParent.Id));
+
+        var editorPromptTask = guardStore.AddTask(new TaskDraft
+        {
+            Title = "编辑子任务后确认",
+            Subtasks = { new Subtask { Title = "编辑中的子任务" } },
+        });
+        guardVm.OpenEditor(editorPromptTask.Id);
+        guardVm.Editor!.Subtasks.Single().IsDone = true;
+        guardVm.SaveEditor();
+        Check("saving an editor with all subtasks done asks before completing",
+            guardVm.IsCompletionConfirmOpen && !editorPromptTask.IsCompleted,
+            $"open={guardVm.IsCompletionConfirmOpen},completed={editorPromptTask.IsCompleted}");
+        guardVm.CancelParentCompletion();
 
         // ------------------------------------------------------------------ dark theme
         Section("Dark theme");

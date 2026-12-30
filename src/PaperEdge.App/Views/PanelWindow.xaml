@@ -1061,6 +1061,25 @@
                     </Border>
                 </Grid>
 
+                <!-- ============================== Parent completion confirmation ============================== -->
+                <Grid x:Name="CompletionConfirmOverlay" Panel.ZIndex="25" Background="{DynamicResource Scrim}"
+                      Visibility="{Binding IsCompletionConfirmOpen, Converter={StaticResource BoolToVisibility}}">
+                    <Border Margin="24" VerticalAlignment="Center" CornerRadius="14" Background="{DynamicResource PaperBg}"
+                            BorderBrush="{DynamicResource PaperBorder}" BorderThickness="1" Padding="18,16">
+                        <StackPanel>
+                            <TextBlock Text="所有子任务已完成" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Text="{Binding CompletionConfirmMessage}" FontSize="12.5" Foreground="{DynamicResource TextSecondary}"
+                                       TextWrapping="Wrap" LineHeight="20" Margin="0,8,0,0" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                                <Button x:Name="CompletionConfirmCancelButton" Style="{StaticResource SecondaryButtonStyle}" Content="暂不完成"
+                                        Click="CancelParentCompletion_Click" AutomationProperties.Name="暂不完成待办" Margin="0,0,8,0" />
+                                <Button Style="{StaticResource PrimaryButtonStyle}" Content="标记完成"
+                                        Click="ConfirmParentCompletion_Click" AutomationProperties.Name="标记待办完成" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
                 <!-- Undo snackbar -->
                 <Border Panel.ZIndex="30" Background="{DynamicResource ToastBg}" CornerRadius="10" Padding="12,6,8,6"
                         HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,42"

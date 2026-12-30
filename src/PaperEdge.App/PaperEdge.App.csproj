@@ -12,7 +12,7 @@
     <RootNamespace>PaperEdge.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\PaperEdge.ico</ApplicationIcon>
-    <Version>1.0.18</Version>
+    <Version>1.0.19</Version>
     <AssemblyTitle>纸边待办</AssemblyTitle>
     <Product>纸边待办</Product>
     <Description>贴在屏幕边缘的轻量待办工具（PaperEdge）</Description>

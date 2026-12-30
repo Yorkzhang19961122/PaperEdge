@@ -256,12 +256,18 @@ public class TodoStoreTests
         Assert.NotNull(task.NextReminderAt);
         Assert.Equal(undoCount, store.UndoCount);
 
-        // Completing every subtask auto-completes the parent and clears its reminder.
+        // Checking every subtask leaves the parent open (the UI asks the user first).
         Assert.True(store.SetSubtaskDone(task.Id, task.Subtasks[0].Id, true));
         Assert.True(store.SetSubtaskDone(task.Id, task.Subtasks[1].Id, true));
+        Assert.False(task.IsCompleted);
+        Assert.Null(task.CompletedAt);
+        Assert.All(task.Subtasks, s => Assert.True(s.IsDone));
+        Assert.NotNull(task.NextReminderAt);
+
+        // Explicit confirmation completes the parent and clears its reminder.
+        Assert.True(store.SetCompleted(task.Id, true));
         Assert.True(task.IsCompleted);
         Assert.Equal(clock.Now, task.CompletedAt);
-        Assert.All(task.Subtasks, s => Assert.True(s.IsDone));
         Assert.Null(task.NextReminderAt);
 
         // Unchecking the completed parent reopens it and clears its subtasks.
@@ -286,7 +292,7 @@ public class TodoStoreTests
     }
 
     [Fact]
-    public void SetSubtaskDone_AutoCompletesParent_AndReopensIt()
+    public void SetSubtaskDone_DoesNotAutoCompleteParent_ButReopensCompletedParent()
     {
         var (store, clock) = NewStore();
         var task = store.AddTask(new TaskDraft
@@ -306,6 +312,12 @@ public class TodoStoreTests
 
         clock.Now = Now.AddMinutes(5);
         Assert.True(store.SetSubtaskDone(task.Id, b.Id, true));
+        Assert.False(task.IsCompleted); // checking the last subtask only asks the UI to confirm
+        Assert.Null(task.CompletedAt);
+        Assert.NotNull(task.NextReminderAt);
+        Assert.All(task.Subtasks, s => Assert.True(s.IsDone));
+
+        Assert.True(store.SetCompleted(task.Id, true));
         Assert.True(task.IsCompleted);
         Assert.Equal(clock.Now, task.CompletedAt);
         Assert.Null(task.NextReminderAt);
@@ -321,7 +333,7 @@ public class TodoStoreTests
     }
 
     [Fact]
-    public void UpdateTask_AddingUncheckedSubtask_ReopensCompletedParent_AndAllDoneCompletesAgain()
+    public void UpdateTask_AddingUncheckedSubtask_ReopensCompletedParent_AndAllDoneLeavesParentOpenUntilConfirmed()
     {
         var (store, clock) = NewStore();
         var task = store.AddTask(new TaskDraft
@@ -347,9 +359,13 @@ public class TodoStoreTests
         draft = DraftFrom(task);
         draft.Subtasks.Single(s => s.Title == "C").IsDone = true;
         Assert.True(store.UpdateTask(task.Id, draft));
+        Assert.False(task.IsCompleted); // all done, but parent waits for explicit confirmation
+        Assert.Null(task.CompletedAt);
+        Assert.All(task.Subtasks, s => Assert.True(s.IsDone));
+
+        Assert.True(store.SetCompleted(task.Id, true));
         Assert.True(task.IsCompleted);
         Assert.Equal(clock.Now, task.CompletedAt);
-        Assert.All(task.Subtasks, s => Assert.True(s.IsDone));
     }
 
     [Fact]

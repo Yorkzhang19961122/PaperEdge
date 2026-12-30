@@ -27,6 +27,9 @@ public sealed partial class PanelViewModel : ObservableObject
     private bool _isUndoNoticeVisible;
     private bool _isUndoNoticeActionVisible;
     private string _undoNoticeText = "";
+    private bool _isCompletionConfirmOpen;
+    private string _completionConfirmMessage = "";
+    private string? _completionConfirmTaskId;
     private string _dateText = "";
     private string _headerSummaryText = "";
     private string _todoTabText = "待办";
@@ -63,6 +66,7 @@ public sealed partial class PanelViewModel : ObservableObject
     public event Action? SearchFocusRequested;
     public event Action? EditorFocusRequested;
     public event Action? QuickAddFocusRequested;
+    public event Action? CompletionConfirmFocusRequested;
 
     public TodoStore Store => _store;
 
@@ -147,7 +151,7 @@ public sealed partial class PanelViewModel : ObservableObject
         }
     }
 
-    public bool CanAutoCollapse => !IsEditorOpen && !IsPinned && _store.Settings.AutoCollapsePanel;
+    public bool CanAutoCollapse => !IsEditorOpen && !IsCompletionConfirmOpen && !IsPinned && _store.Settings.AutoCollapsePanel;
 
     public bool IsUndoNoticeVisible
     {
@@ -166,6 +170,19 @@ public sealed partial class PanelViewModel : ObservableObject
     {
         get => _isUndoNoticeActionVisible;
         private set => SetProperty(ref _isUndoNoticeActionVisible, value);
+    }
+
+    /// <summary>True while the "all subtasks are done, complete the parent?" prompt is open.</summary>
+    public bool IsCompletionConfirmOpen
+    {
+        get => _isCompletionConfirmOpen;
+        private set => SetProperty(ref _isCompletionConfirmOpen, value);
+    }
+
+    public string CompletionConfirmMessage
+    {
+        get => _completionConfirmMessage;
+        private set => SetProperty(ref _completionConfirmMessage, value);
     }
 
     public bool ShowMainInputs => !IsSearchOpen;
@@ -188,6 +205,8 @@ public sealed partial class PanelViewModel : ObservableObject
     {
         var now = _clock();
         var settings = _store.Settings;
+
+        ValidateCompletionConfirm();
 
         if (_selectedProjectId is not null && _store.Projects.All(p => p.Id != _selectedProjectId))
         {
@@ -314,7 +333,7 @@ public sealed partial class PanelViewModel : ObservableObject
         };
         foreach (var subtaskVm in vm.Subtasks)
         {
-            subtaskVm.ToggleRequested = subtask => _store.SetSubtaskDone(subtask.TaskId, subtask.Id, subtask.IsDone);
+            subtaskVm.ToggleRequested = subtask => ChangeSubtaskDone(subtask.TaskId, subtask.Id, subtask.IsDone);
         }
         return vm;
     }
@@ -396,7 +415,63 @@ public sealed partial class PanelViewModel : ObservableObject
         var task = _store.FindTask(taskId);
         var subtask = task?.Subtasks.FirstOrDefault(s => s.Id == subtaskId);
         if (task is null || subtask is null) return;
-        _store.SetSubtaskDone(taskId, subtaskId, !subtask.IsDone);
+        ChangeSubtaskDone(taskId, subtaskId, !subtask.IsDone);
+    }
+
+    /// <summary>
+    /// Applies a subtask checkbox change. Checking the last open subtask no longer completes
+    /// the parent silently: it opens the completion confirmation prompt instead.
+    /// </summary>
+    private void ChangeSubtaskDone(string taskId, string subtaskId, bool done)
+    {
+        var task = _store.FindTask(taskId);
+        var subtask = task?.Subtasks.FirstOrDefault(s => s.Id == subtaskId);
+        if (task is null || subtask is null) return;
+
+        var wasCompleted = task.IsCompleted;
+        if (!_store.SetSubtaskDone(taskId, subtaskId, done)) return;
+
+        var updated = _store.FindTask(taskId);
+        if (done && !wasCompleted && updated is { IsCompleted: false } &&
+            updated.Subtasks.Count > 0 && updated.Subtasks.All(s => s.IsDone))
+        {
+            RequestParentCompletionConfirm(updated.Id, updated.Title);
+        }
+    }
+
+    private void RequestParentCompletionConfirm(string taskId, string title)
+    {
+        _completionConfirmTaskId = taskId;
+        CompletionConfirmMessage = $"「{Shorten(title, 24)}」下的所有子任务已全部完成，是否将该待办标记为完成？";
+        IsCompletionConfirmOpen = true;
+        CompletionConfirmFocusRequested?.Invoke();
+    }
+
+    public void ConfirmParentCompletion()
+    {
+        var taskId = _completionConfirmTaskId;
+        CloseCompletionConfirm(focusQuickAdd: false);
+        if (taskId is not null) _store.SetCompleted(taskId, true);
+        QuickAddFocusRequested?.Invoke();
+    }
+
+    public void CancelParentCompletion() => CloseCompletionConfirm(focusQuickAdd: true);
+
+    private void CloseCompletionConfirm(bool focusQuickAdd)
+    {
+        _completionConfirmTaskId = null;
+        IsCompletionConfirmOpen = false;
+        if (focusQuickAdd) QuickAddFocusRequested?.Invoke();
+    }
+
+    private void ValidateCompletionConfirm()
+    {
+        if (!IsCompletionConfirmOpen) return;
+        var pending = _completionConfirmTaskId is null ? null : _store.FindTask(_completionConfirmTaskId);
+        if (pending is null || pending.IsCompleted || pending.Subtasks.Count == 0 || pending.Subtasks.Any(s => !s.IsDone))
+        {
+            CloseCompletionConfirm(focusQuickAdd: false);
+        }
     }
 
     public void ToggleStar(string taskId) => _store.ToggleStar(taskId);
@@ -520,9 +595,12 @@ public sealed partial class PanelViewModel : ObservableObject
         if (Editor is null) return false;
         if (!Editor.TryBuildDraft(out var draft, out _)) return false;
 
+        var taskId = Editor.TaskId;
+        var wasCompleted = _store.FindTask(taskId)?.IsCompleted ?? false;
+        bool changed;
         try
         {
-            _store.UpdateTask(Editor.TaskId, draft);
+            changed = _store.UpdateTask(taskId, draft);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
         {
@@ -530,18 +608,30 @@ public sealed partial class PanelViewModel : ObservableObject
             return false;
         }
 
+        var updated = _store.FindTask(taskId);
+        var shouldConfirm = changed && !wasCompleted && updated is { IsCompleted: false } &&
+                            updated.Subtasks.Count > 0 && updated.Subtasks.All(s => s.IsDone);
+
         IsEditorOpen = false;
         Editor = null;
-        QuickAddFocusRequested?.Invoke();
+        if (shouldConfirm && updated is not null)
+        {
+            RequestParentCompletionConfirm(updated.Id, updated.Title);
+        }
+        else
+        {
+            QuickAddFocusRequested?.Invoke();
+        }
         return true;
     }
 
     /// <summary>Clears transient state before the panel is hidden. The selected project filter is kept.</summary>
     public void ResetForClose()
     {
-        if (!IsSearchOpen && !IsEditorOpen && !IsPinned && !IsCompletedTab && !IsUndoNoticeVisible && !IsQuickAddPickerOpen) return;
+        if (!IsSearchOpen && !IsEditorOpen && !IsCompletionConfirmOpen && !IsPinned && !IsCompletedTab && !IsUndoNoticeVisible && !IsQuickAddPickerOpen) return;
         _undoTimer.Stop();
         _undoNoticeVisibleFieldReset();
+        CloseCompletionConfirm(focusQuickAdd: false);
         CloseQuickAddPicker(focusInput: false);
         IsSearchOpen = false;
         _searchText = "";
