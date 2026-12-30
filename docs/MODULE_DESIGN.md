@@ -28,7 +28,7 @@ PaperEdge.App（net10.0-windows，WPF + WinForms 托盘）
   UiSmokeRunner.cs     离屏 UI 冒烟（真实 VM/窗口，输出 20 张 PNG + 报告）
   ControllerSmokeRunner.cs  真实 MainController 集成冒烟（虚拟光标 + 计时器）
         ▲
-PaperEdge.Core.Tests（xUnit，93 个用例）
+PaperEdge.Core.Tests（xUnit，94 个用例）
 ```
 
 依赖方向：`App -> Core`，`Tests -> Core`；Core 不引用 WPF/WinForms。App 内部的 ViewModel 可以引用 Core 规则，但窗口不直接改 store。所有会修改数据的操作都经过 `TodoStore`，随后由事件驱动刷新/保存。
@@ -126,7 +126,7 @@ PaperEdge.Core.Tests（xUnit，93 个用例）
   - `AddTask`：归一化 → 解析项目（ProjectName 优先）→ 设置 SortOrder（追加）→ 计算提醒（只排未来）→ 记录 Undo → 触发 Changed/SaveRequested。
   - `AddQuickTask`：从解析结果创建（Title 为空会抛错；引用项目名）。
   - `UpdateTask`：归一化草稿、比较字段；`NextReminderAt` 仅在到期/时间/提醒变化时重算；分组变化/子任务重开时调整 SortOrder；空值 UI 校验在 TaskEditorVm 先做。
-  - `SetCompleted`：父任务完成/取消会同步所有子任务 `IsDone`；取消完成时把 SortOrder 推到末尾；`NextReminderAt` 清空。
+  - `SetCompleted`：**父任务还有未完成子任务时 `SetCompleted(id, true)` 返回 `false`，不修改数据、不增加撤销步骤**；无子任务或所有子任务已完成时才允许勾选完成（全部完成后的完成只设置父任务状态）。取消完成（`completed=false`）会把所有子任务 `IsDone` 一并置空并重新打开父任务；取消完成时把 SortOrder 推到末尾；`NextReminderAt` 清空。
   - `SetSubtaskDone`：全部子任务完成→父任务完成；取消任一子任务→父任务重开；重开时 SortOrder 推到末尾；子任务状态与父任务保持一致。
   - `ToggleStar`、`DeleteTask`、`ClearCompleted(projectId)`（可限项目；返回删除数；触发生命周期）、`SetSortMode`（切到 Manual 时调用 `RenumberManual`）、`MoveTask`（调用 TaskRules.MoveWithinGroup）、`SetNextReminder`（提醒服务专用，不入撤销）。
   - 项目：`GetOrCreateProject`、`RenameProject`（同名不区分大小写拒绝）、`CycleProjectColor`、`DeleteProject`（任务 ProjectId 置 null）；项目修改均入撤销栈。
@@ -194,7 +194,7 @@ PaperEdge.Core.Tests（xUnit，93 个用例）
 | `TrayService` | WinForms NotifyIcon + ContextMenuStrip；左键点击打开、右键菜单；托盘提示“纸边待办 · PaperEdge”；由 MainController 订阅事件 |
 | `HotkeyService` | 用胶囊窗口句柄注册全局热键（RegisterHotKey）；WM_HOTKEY 通知；Probe 检测冲突；Dispose 注销 |
 | `AutostartService` | HKCU Run 项（值名 `PaperEdge`）读写；确保注册路径为 `PaperEdge.exe`；失败返回错误不抛未处理异常 |
-| `ReminderCenter` | 提醒队列：`CheckNow` 查找未完成且 `NextReminderAt <= now` 且不在队列中的任务；触达后清除 `NextReminderAt` 并加入 `Items`；支持完成/稍后/知道了；存储变化时刷新已显示项的标题/项目/优先级/到期文案；事件 `Changed`、`AlertRequested` |
+| `ReminderCenter` | 提醒队列：`CheckNow` 查找未完成且 `NextReminderAt <= now` 且不在队列中的任务；触达后清除 `NextReminderAt` 并加入 `Items`；支持完成/稍后/知道了；**`Complete` 返回 `bool`，父任务还有未完成子任务时被 store 拒绝并保留提醒项、不移除**；`ReminderItemVm` 暴露 `CanComplete/HasIncompleteSubtasks/CompletionHint`（提醒卡完成按钮绑定禁用并显示提示）；存储变化时刷新已显示项的标题/项目/优先级/到期文案和子任务状态；事件 `Changed`、`AlertRequested` |
 | `DemoDataSeeder` | 仅 `--seed-demo` 且空库时写入演示任务/项目；**不得对真实数据自动调用** |
 | `FullscreenDetector` | 判断前台窗口是否无标题栏并覆盖显示器；供全屏避让使用 |
 | `HotkeyFormatter` | 把 Win32 修饰符+虚拟键格式化为可读快捷键文本（托盘菜单显示） |
@@ -242,9 +242,9 @@ PaperEdge.Core.Tests（xUnit，93 个用例）
 #### 其他 VM
 
 - `SettingsViewModel`：常规/外观/提醒/快捷键/项目管理/数据；`ThemeChoices`、`ProjectRows`（`ProjectRowVm`）；通过回调与 MainController 交互（快捷键注册、自启读写、立即备份、打开数据目录）；`Version => "纸边待办 1.0.17"`；`Dispose` 处理失焦保存/取消订阅。
-- `PeekViewModel`：取最紧急 5 条未完成（按分组+智能排序），显示分组标题、标题、到期、优先级；`Refresh`；完成勾选会写 store。
+- `PeekViewModel`：取最紧急 5 条未完成（按分组+智能排序），显示分组标题、标题、到期、优先级；`Refresh`；完成勾选会写 store。父任务有未完成子任务时 store 会拒绝完成，复选框回退并在 3 秒内把底部 `FooterText` 显示为“还有 N 个子任务未完成，请先完成子任务”（`DispatcherTimer` 后恢复）。
 - `CapsuleViewModel`：胶囊显示数量/“收起”、逾期是否警示；`IsPanelOpen` 与 `SetPanelOpen`；`Update`。
-- `TaskItemVm`：行显示属性（标题、到期文案、项目色点/名称、优先级 key/label/brush、星标、子任务进度/展开、已完成标志等）；`UiBrushes` 主题画刷缓存/获取；`TaskGroupVm`（组标题、计数、折叠箭头、强调色）；`ProjectChipVm`（项目筛选标签模型，含 `IsOverflow/IsOverflowExpanded/OverflowGlyph/AccessibleName`）。
+- `TaskItemVm`：行显示属性（标题、到期文案、项目色点/名称、优先级 key/label/brush、星标、子任务进度/展开、已完成标志等）；`IsCompleted` 是两向绑定源：setter 调用 `Func<TaskItemVm,bool> ToggleCompletedRequested`，返回 `false` 时自动回退复选框状态（例如父任务被 store 拒绝完成）。`UiBrushes` 主题画刷缓存/获取；`TaskGroupVm`（组标题、计数、折叠箭头、强调色）；`ProjectChipVm`（项目筛选标签模型，含 `IsOverflow/IsOverflowExpanded/OverflowGlyph/AccessibleName`）。
 - `EditorSubtaskVm`、`SubtaskVm`：编辑/列表中的子任务状态；`ChoiceVm`、`CalendarDayVm`、`RelayCommand` 等辅助类型。
 
 ### 2.5 Views（XAML + code-behind）
@@ -252,10 +252,10 @@ PaperEdge.Core.Tests（xUnit，93 个用例）
 | 窗口 | 作用与关键点 |
 | --- | --- |
 | `CapsuleWindow` | 68×28 DIP 无激活贴边小标签（允许透明、无任务栏图标、Topmost 按设置）；点击/右键/拖动/悬停事件；`SetDockSide` 左右镜像圆角/箭头；`SetPanelOpen` 切换“收起”显示；贴边定位由 WindowLayout 完成 |
-| `PeekWindow` | 悬停速览卡，非激活不抢焦点；最多 5 条待办、可直接勾选；鼠标进出由 MainController 计时 |
+| `PeekWindow` | 悬停速览卡，非激活不抢焦点；最多 5 条待办、可直接勾选（但父任务有未完成子任务时会被拒绝并回退，底部 3 秒提示）；鼠标进出由 MainController 计时 |
 | `PanelWindow` | 主面板（448 DIP 宽）；DataContext 绑定 `PanelViewModel`；包含顶部栏、页签、快速输入栏、右侧选择器、项目筛选条、分组列表、已完成/搜索视图、编辑浮层；`ProjectChip_Click` 处理筛选标签/溢出箭头；`ProjectChipsItems.SizeChanged` 更新筛选条宽度；`Window_PreviewKeyDown` 处理 Esc（时间下拉→编辑→搜索→选择器→面板）等；失焦收起通过 `AutoCloseRequested`；`Attach(vm)` 订阅 VM 焦点事件；拖拽用 `DragFormat="PaperEdge.TaskId"` |
 | `QuickAddWindow` | 全局快捷键唤起的独立速记小窗（`Ctrl+Alt+Space`）；无任务栏图标/不抢焦点的显示策略；Enter 提交，Esc 关闭；提交后恢复之前前台窗口 |
-| `ReminderWindow` | 到期提醒卡；每条含标题、项目/优先级元信息、到期时间、完成/稍后 10 分钟/稍后 1 小时；顶部“知道了”；位置右下角，不抢焦点 |
+| `ReminderWindow` | 到期提醒卡；每条含标题、项目/优先级元信息、到期时间、完成/稍后 10 分钟/稍后 1 小时；顶部“知道了”；位置右下角，不抢焦点；父任务有未完成子任务时“完成”按钮禁用并显示“还有 N 个子任务未完成…”提示 |
 | `SettingsWindow` | 620×700 设置窗口；常规/外观/提醒/热键/项目/数据；色板、项目行、快捷键录制、主题选择、立即备份/打开数据目录、版本显示 |
 
 - 共享样式：`Themes/Styles.xaml` 定义输入、按钮、单选/复选、圆角卡片、`TimeComboBoxStyle`（非编辑 ComboBox 自定义模板，含 `PART_Popup`、内部滚动、15 分钟选项样式、占位 `HH:mm`）；`Themes/Light.xaml` / `Dark.xaml` 仅在运行时解析的动态画刷（`DynamicResource`）供主题切换。**新增颜色要同时加到 Light/Dark 两个字典**。
@@ -348,7 +348,7 @@ PaperEdge.Core.Tests（xUnit，93 个用例）
 ## 4. 关键规则速查（修改前先读）
 
 1. **新建/编辑任务的时间处理**：`TaskRules.ScheduleNewReminder` 只排未来时刻，不会立即提醒；打开应用时 `ReminderCenter.CheckNow` 补发已到点的持久化提醒。
-2. **完成状态与子任务**：父任务完成→子任务全完成；子任务改未完成→父任务重开；全部子任务完成→父任务完成；父任务重开时 SortOrder 推到最后。
+2. **完成状态与子任务**：**父任务有未完成子任务时不能直接完成**（`TodoStore.SetCompleted` 返回 false；面板复选框回退并显示底部提示；速览卡底部提示；提醒卡完成按钮禁用/拒绝且不移除提醒）；全部子任务完成→父任务自动完成；取消任一子任务→父任务重开；取消已完成父任务→清空子任务并重开；父任务重开时 SortOrder 推到最后。
 3. **撤销**：只包含 `Tasks + Projects`；设置和 `NextReminderAt` 不入栈；撤销后视图由 `Changed` 事件重建。
 4. **项目筛选**：项目 ID 不存在会被 `SelectProject` 忽略；删除当前筛选项目后 `Refresh` 把 `_selectedProjectId` 置 null；再次点击同一项目会清除筛选。
 5. **项目标签宽度预算**：`ProjectChipExtraWidth=40`、`OverflowChipWidth=40`、默认宽度 400 DIP；布局在 `PanelWindow.ProjectChipsItems.SizeChanged` 更新。改动标签 padding/字号/圆点/边距时必须同步该常量，否则两行可能变成三行。
@@ -395,8 +395,8 @@ PaperEdge.Core.Tests（xUnit，93 个用例）
 
 ## 6. 测试与已知覆盖边界
 
-- **单元测试（93）**：`tests/PaperEdge.Core.Tests/`：`TaskRulesTests`（分类、顺序、日期、排序、手动重排、周界）、`QuickAddParserTests`、`TodoSearchTests`、`TodoStoreTests`（校验、撤销、子任务、项目、提醒、store 变更）、`JsonDataStoreTests`（保存、备份、恢复、schema 检查、设置迁移）。使用固定时钟 `2026-12-21 10:00 +08:00`（`TestTime`）。
-- **UI 冒烟（77 项，20 张图）**：`UiSmokeRunner.cs`。用真实 VM/窗口离屏渲染；不依赖屏幕，可在锁屏/远程会话运行；包含日期/时间/提醒联动、项目筛选标签两行与展开/收起、再次点击恢复全部、明天/本周/更晚分组、搜索、编辑浮层、子任务、排序、预览、提醒元信息、设置、主题切换等；输出到 `docs/shots/smoke/`。
+- **单元测试（94）**：`tests/PaperEdge.Core.Tests/`：`TaskRulesTests`（分类、顺序、日期、排序、手动重排、周界）、`QuickAddParserTests`、`TodoSearchTests`、`TodoStoreTests`（校验、撤销、子任务、项目、提醒、store 变更）、`JsonDataStoreTests`（保存、备份、恢复、schema 检查、设置迁移）。使用固定时钟 `2026-12-21 10:00 +08:00`（`TestTime`）。
+- **UI 冒烟（82 项，20 张图）**：`UiSmokeRunner.cs`。用真实 VM/窗口离屏渲染；不依赖屏幕，可在锁屏/远程会话运行；包含日期/时间/提醒联动、项目筛选标签两行与展开/收起、再次点击恢复全部、明天/本周/更晚分组、搜索、编辑浮层、子任务及父任务完成保护（列表/速览/提醒）、排序、预览、提醒元信息、设置、主题切换等；输出到 `docs/shots/smoke/`。
 - **控制器冒烟（40 项）**：`ControllerSmokeRunner.cs`。实例化真实 `MainController`（真实窗口、托盘、全局热键、计时器、存储），虚拟光标替代真实鼠标驱动控制器事件；覆盖胶囊点击/拖拽/尺寸/左右停靠翻转、面板顶部固定、悬停显示/交接、自动收起竞态、面板文案“收起”、退出清理/保存、启动参数等。输出 `controller-report.txt`。
 - **真实进程 UI Automation 手工验证过**：搜索、复选框/单选框、编辑保存、设置开关与主题切换、单实例唤起、`WM_HOTKEY` 速记、启动补提醒、快捷输入选择器（新建/选择项目、P1、日历、时间下拉选 18:30、提前 30 分钟、提交落盘与复位）。
 - **自动化未覆盖/需真实桌面人工确认**：真实鼠标物理悬停/点击/拖拽手感（冒烟会话可能处于锁屏，无法注入真实鼠标按键）；拖拽排序手柄的 OLE 拖放体验。警告：胶囊拖动/贴边由控制器逻辑覆盖，但改动后仍建议在解锁桌面手测。

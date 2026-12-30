@@ -402,13 +402,18 @@ public sealed class TodoStore
         });
     }
 
-    /// <summary>Checks or unchecks a parent task. Children follow the parent's new state.</summary>
+    /// <summary>
+    /// Checks or unchecks a parent task. A parent with any open subtask cannot be completed
+    /// directly (complete the subtasks first; the last one auto-completes the parent).
+    /// Unchecking a completed parent reopens it and clears its subtasks.
+    /// </summary>
     public bool SetCompleted(string id, bool completed)
     {
         return Mutate("切换完成状态", () =>
         {
             var task = FindTask(id) ?? throw new KeyNotFoundException($"找不到待办：{id}");
             if (task.IsCompleted == completed) return false;
+            if (completed && task.Subtasks.Any(s => !s.IsDone)) return false;
 
             var now = _clock();
             task.IsCompleted = completed;

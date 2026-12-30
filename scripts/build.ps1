@@ -65,7 +65,7 @@ if ($Task -in @('Test', 'All')) {
     Invoke-Dotnet @('test', $tests, '-c', 'Release', '--no-restore', '--nologo')
 }
 if ($Task -in @('Publish', 'All')) {
-    $version = '1.0.17'
+    $version = '1.0.18'
 
     # Folder-based publishes are the primary distribution: they need no .NET install and, unlike a
     # single-file self-contained bundle, never extract native files into %TEMP% at startup.

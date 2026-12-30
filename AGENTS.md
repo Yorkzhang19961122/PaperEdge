@@ -1,15 +1,15 @@
 # AGENTS.md — 纸边待办 / PaperEdge 接手说明
 
 > 写给接手本仓库的 AI agent（也适合新加入的人类维护者）。**先读这一页，再按链接读细文档**。
-> 最后更新：2026-12-28（v1.0.17）。产品名称已从 EdgeTodo 更名为 **纸边待办 / PaperEdge**。
+> 最后更新：2026-12-30（v1.0.18）。产品名称已从 EdgeTodo 更名为 **纸边待办 / PaperEdge**。
 
 ## 1. 60 秒速览
 
 - **产品**：Windows 桌面的轻量个人待办工具。贴边胶囊（约 68×28 DIP）常驻屏幕边缘，悬停出速览，点击展开 448 DIP 宽主面板；支持项目/优先级/截止时间/提醒、子任务、搜索、撤销、纸感浅/深主题；纯本地 JSON，无网络/账号/同步。
 - **技术栈**：C# / .NET 10（net10.0-windows）/ WPF + 少量 WinForms 托盘 + Win32 P/Invoke；无第三方 UI 包；xUnit 单测。目标用户为个人（研发/项目管理），单进程单用户。
-- **当前版本**：v1.0.17（改名版本，功能等同 v1.0.16）。源码项目：`PaperEdge.Core`、`PaperEdge.App`、`PaperEdge.Core.Tests`；可执行文件 `PaperEdge.exe`。
+- **当前版本**：v1.0.18（子任务完成保护版本；v1.0.17 是改名为纸边待办 / PaperEdge 的版本）。源码项目：`PaperEdge.Core`、`PaperEdge.App`、`PaperEdge.Core.Tests`；可执行文件 `PaperEdge.exe`。
 - **当前状态**：功能已实现并验证；`dist/PaperEdge-portable/` 是可用产物，真实用户数据位于 `dist/PaperEdge-portable/data/`（旧目录 `dist/EdgeTodo-portable` 可能仍保留，不要删除或写入其数据）。Git 远程 `origin` = `https://github.com/Yorkzhang19961122/PaperEdge`，`main` 已跟踪并推送（本机凭据保存在 Git Credential Manager，账号 `Yorkzhang19961122`）。
-- **测试基线**：单测 **93 passed**；UI 冒烟 **77 项 / 20 张截图**；控制器冒烟 **40 项**。任何改动至少让三者保持通过并更新对应计数。
+- **测试基线**：单测 **94 passed**；UI 冒烟 **82 项 / 20 张截图**；控制器冒烟 **40 项**。任何改动至少让三者保持通过并更新对应计数。
 - **用户语言**：中文。回复应简洁、具体、承认不确定；不要只给泛泛建议；涉及数据时先保证不丢数据。
 
 ## 2. 先读哪些文档
@@ -20,7 +20,7 @@
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | 完整使用说明、快捷键、分组规则、数据/备份/恢复、已知限制 |
 | [`docs/MODULE_DESIGN.md`](docs/MODULE_DESIGN.md) | 各模块职责、数据模型、状态与规则、扩展步骤、关键不变量 |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 架构图、启动/退出、线程/计时器、数据流、发布流程、设计取舍、问题定位表 |
-| [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | v1.0.0 → v1.0.17 每个版本做了什么、为何改 |
+| [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | v1.0.0 → v1.0.18 每个版本做了什么、为何改 |
 | [`docs/PRD.md`](docs/PRD.md) | 最初确认的产品需求与交互细节（有历史痕迹，当前状态以本页/CHANGELOG 为准） |
 
 ## 3. 仓库地图
@@ -46,9 +46,9 @@ src/PaperEdge.App/             # WPF 应用（net10.0-windows）
   Views/                       # Capsule/Peek/Panel/QuickAdd/Reminder/Settings 窗口 + XAML
   Themes/                      # Light.xaml、Dark.xaml、Styles.xaml
   Assets/PaperEdge.ico
-  UiSmokeRunner.cs             # --ui-smoke：真实 VM/窗口离屏渲染 + 77 断言 + 20 PNG
+  UiSmokeRunner.cs             # --ui-smoke：真实 VM/窗口离屏渲染 + 82 断言 + 20 PNG
   ControllerSmokeRunner.cs     # --controller-smoke：真实控制器 + 虚拟光标 + 40 断言
-tests/PaperEdge.Core.Tests/    # xUnit 93 个用例（固定时钟 2026-12-21 10:00 +08:00）
+tests/PaperEdge.Core.Tests/    # xUnit 94 个用例（固定时钟 2026-12-21 10:00 +08:00）
 scripts/build.ps1              # Restore / Build / Test / Publish / All（会做数据安全备份）
 scripts/dn.ps1                 # 本地 dotnet 直通脚本
 assets/PaperEdge-256.png       # README/演示用图标大图
@@ -149,13 +149,13 @@ dist/                          # 构建发布产物（gitignored，不提交）
 - **时间输入**：`TimeOptionList` 是 15 分钟步长的 96 个选项；`TimeOptionList.Build(existingTime)` 会插入非整刻历史时间并排序。编辑浮层/快速输入使用 `TimeComboBoxStyle`（自定义非编辑 ComboBox）；Esc 在 `PanelWindow.xaml.cs` 优先关闭打开的 ComboBox。行内语法仍可任意分钟。
 - **提醒**：`ScheduleNewReminder` 只排未来，不立即触发；`ReminderCenter.CheckNow`（15s / 启动 / 睡眠恢复）只触发已到点且有 `NextReminderAt` 的任务；触发即清 `NextReminderAt`，避免重启重复。稍后/完成/知道了由 ReminderCenter 操作；`SetNextReminder` 不入撤销栈。
 - **撤销**：`TodoStore` 每次任务/项目变更前快照 Tasks+Projects（JSON），最多 25 步；设置/提醒时刻不入栈；撤销后触发 `Changed`/`SaveRequested`。
-- **子任务**：全部完成→父完成；取消任一→父重开；给已完成父任务加未勾选子任务→重开；完成/取消父任务同步所有子任务。
+- **子任务**：全部完成→父完成；取消任一→父重开；给已完成父任务加未勾选子任务→重开。**父任务还有未完成子任务时禁止直接完成**：`TodoStore.SetCompleted(id, true)` 返回 `false` 且不产生变更/撤销步骤；列表复选框通过 `TaskItemVm` 回退并显示底部提示（无“撤销”按钮）；速览卡底部提示；提醒卡“完成”按钮禁用并显示提示，`ReminderCenter.Complete` 返回 `false` 且不移除提醒。取消已完成的父任务会同时清空所有子任务（既有行为）。
 - **保存**：任务/项目变更 400ms 防抖；设置变更立即保存；退出前保存；`FlushSaveNow` 失败写 `logs/error.log` 并提示。`JsonDataStore.Save` 原子替换 + 旧版 `data.bak.json` + 每日快照。不要绕过 `TodoStore` 直接改 `AppData` 的列表引用/字段（撤销与事件会失效）。
 - **面板定位/胶囊**：`AlignPanel` 顶部锚点；`OnPanelAutoCloseRequested` 忽略鼠标在胶囊上的失焦；`OnCapsuleClicked` 400ms 防抖；不抢焦点窗口、`DispatcherPriority.Loaded` 对齐等。任何相关改动跑 `--controller-smoke`，并在解锁桌面真实鼠标测试胶囊/拖拽（若会话被锁则说明未手测）。
 - **单实例**：按数据目录哈希；不同 `--data-dir` 可并行；`--ui-smoke`/`--controller-smoke` 绕过单实例并退出。
 - **WinForms 托盘** 与 WPF 共用 Dispatcher；不要引入 `System.Windows.Forms.Application.Run`。
 - **测试时钟**：UI 冒烟固定 2026-12-21（周一）10:00 +08:00；新增日期规则（明天/本周/更晚、跨周边界、提醒）要用该时钟推演并更新预期。
-- **截图/计数同步**：改动 UI 或冒烟断言会改变 PNG/计数；更新 `docs/shots/smoke`、相关 `docs/images`、README/PRD/本文件/CHANGELOG 中的测试数（当前 93/77/40）。`RenderTargetBitmap` 只渲染客户区，不含系统标题栏。
+- **截图/计数同步**：改动 UI 或冒烟断言会改变 PNG/计数；更新 `docs/shots/smoke`、相关 `docs/images`、README/PRD/本文件/CHANGELOG 中的测试数（当前 94/82/40）。`RenderTargetBitmap` 只渲染客户区，不含系统标题栏。
 
 ## 8. 工作流程建议
 
@@ -163,7 +163,7 @@ dist/                          # 构建发布产物（gitignored，不提交）
 2. **定位代码**：参考 `ARCHITECTURE.md` §11 的“想改什么 → 去哪里”。
 3. **修改**：保持 Core 纯逻辑可单测；优先新增/更新测试；不要一次性大重构无关代码。
 4. **验证**：
-   - `scripts\build.ps1 -Task Test`（93 个）；
+   - `scripts\build.ps1 -Task Test`（94 个）；
    - 从构建输出运行 `--ui-smoke .verify\ui`，检查 `FAIL/DONE/ALL CHECKS` 与 `PASS` 数；必要时看图；
    - 发布后运行 `--ui-smoke` 与 `--controller-smoke`（需要真实桌面会话；锁屏下真实鼠标不可用）。
 5. **发布**（仅当用户要求或需要更新交付物）：
@@ -176,7 +176,7 @@ dist/                          # 构建发布产物（gitignored，不提交）
 
 ## 9. 当前未完成 / 后续候选
 
-- 当前无未完成的 bug 修复；v1.0.17 仅改名/文档/Git 初始化，无功能行为变化。
+- 当前无未完成的 bug 修复；v1.0.18 增加“子任务未全部完成时父任务不能直接完成”的保护（ChangeLog 有记录）；v1.0.17 为改名/文档/Git 版本，无功能行为变化。
 - 远程仓库已配置并推送：`origin` = `https://github.com/Yorkzhang19961122/PaperEdge`，`main` 跟踪 `origin/main`（提交 `d1e688c` 是首个代码提交，基于 GitHub 生成的占位 README 初始提交 `b8a162c`）。
 - 已知非 v1.0 范围（不要擅自实现）：项目独立胶囊（v1.1 候选）、周报/回顾、Markdown/CSV 导入导出、多端同步/协作、重复任务/依赖、看板/甘特/日历视图、附件、插件/AI/第三方集成。
 - 已知限制/风险见 `ARCHITECTURE.md` §10（无自动更新/签名、每日备份取当天最早、15 分钟时间步长、估算标签宽度、真实鼠标物理拖拽未自动化等）。

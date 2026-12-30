@@ -17,7 +17,8 @@ public sealed class ReminderItemVm
         Brush? projectBrush = null,
         string priorityLabel = "",
         string priorityKey = "None",
-        string projectColor = "")
+        string projectColor = "",
+        int incompleteSubtaskCount = 0)
     {
         TaskId = taskId;
         Title = title;
@@ -27,6 +28,7 @@ public sealed class ReminderItemVm
         PriorityLabel = priorityLabel;
         PriorityKey = priorityKey;
         ProjectColor = projectColor;
+        IncompleteSubtaskCount = incompleteSubtaskCount;
     }
 
     public string TaskId { get; }
@@ -37,9 +39,13 @@ public sealed class ReminderItemVm
     public string ProjectColor { get; }
     public string PriorityLabel { get; }
     public string PriorityKey { get; }
+    public int IncompleteSubtaskCount { get; }
     public bool HasProject => !string.IsNullOrEmpty(ProjectName);
     public bool HasPriority => !string.IsNullOrEmpty(PriorityLabel);
     public bool HasMetadata => HasProject || HasPriority;
+    public bool CanComplete => IncompleteSubtaskCount == 0;
+    public bool HasIncompleteSubtasks => IncompleteSubtaskCount > 0;
+    public string CompletionHint => IncompleteSubtaskCount == 0 ? "" : $"还有 {IncompleteSubtaskCount} 个子任务未完成，完成子任务后可关闭待办";
 }
 
 /// <summary>
@@ -100,10 +106,23 @@ public sealed class ReminderCenter
         }
     }
 
-    public void Complete(string taskId)
+    /// <summary>Completes the task and removes its reminder; blocked while subtasks remain open.</summary>
+    public bool Complete(string taskId)
     {
-        _store.SetCompleted(taskId, true);
+        var task = _store.FindTask(taskId);
+        if (task is null)
+        {
+            RemoveItem(taskId);
+            return false;
+        }
+        if (task.IsCompleted)
+        {
+            RemoveItem(taskId);
+            return true;
+        }
+        if (!_store.SetCompleted(taskId, true)) return false;
         RemoveItem(taskId);
+        return true;
     }
 
     public void Snooze(string taskId, int minutes)
@@ -159,7 +178,8 @@ public sealed class ReminderCenter
             var refreshed = CreateItem(task, now);
             if (refreshed.Title != item.Title || refreshed.DueText != item.DueText ||
                 refreshed.ProjectName != item.ProjectName || refreshed.ProjectColor != item.ProjectColor ||
-                refreshed.PriorityKey != item.PriorityKey)
+                refreshed.PriorityKey != item.PriorityKey ||
+                refreshed.IncompleteSubtaskCount != item.IncompleteSubtaskCount)
             {
                 Items[i] = refreshed;
                 changed = true;
@@ -182,6 +202,7 @@ public sealed class ReminderCenter
             project is null ? null : UiBrushes.FromHex(project.Color),
             TaskRules.PriorityLabel(task.Priority),
             task.Priority.ToString(),
-            project?.Color ?? "");
+            project?.Color ?? "",
+            task.Subtasks.Count(s => !s.IsDone));
     }
 }

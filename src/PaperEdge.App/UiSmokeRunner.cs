@@ -440,6 +440,56 @@ internal static class UiSmokeRunner
             chipVm.ProjectChips.All(c => c.IsOverflow || c.IsAll || !c.IsSelected),
             $"selected={chipVm.SelectedProjectId ?? "全部"}");
 
+        // ------------------------------------------------------------------ parent completion guard
+        Section("Subtask completion guard");
+        var guardStore = new TodoStore(new AppData(), clock);
+        var guardedParent = guardStore.AddTask(new TaskDraft
+        {
+            Title = "带子任务的待办",
+            Subtasks = { new Subtask { Title = "未完成子任务" }, new Subtask { Title = "已完成子任务", IsDone = true } },
+        });
+        var guardedStandalone = guardStore.AddTask(new TaskDraft { Title = "独立待办" });
+        guardStore.SetNextReminder(guardedParent.Id, now.AddMinutes(-1));
+        var guardVm = new PanelViewModel(guardStore, clock);
+        var guardedItems = guardVm.Groups.SelectMany(g => g.Tasks).ToList();
+        var guardedParentVm = guardedItems.Single(t => t.Id == guardedParent.Id);
+        var guardedStandaloneVm = guardedItems.Single(t => t.Id == guardedStandalone.Id);
+
+        guardedParentVm.IsCompleted = true;
+        Check("parent with open subtasks cannot be completed from the list",
+            !guardedParent.IsCompleted && !guardedParentVm.IsCompleted &&
+            guardedParent.Subtasks.Any(s => !s.IsDone) &&
+            guardVm.IsUndoNoticeVisible && !guardVm.IsUndoNoticeActionVisible &&
+            guardVm.UndoNoticeText.Contains("子任务"),
+            $"completed={guardedParent.IsCompleted},vm={guardedParentVm.IsCompleted},notice={guardVm.UndoNoticeText}");
+
+        guardedStandaloneVm.IsCompleted = true;
+        Check("standalone task still completes from the list",
+            guardedStandalone.IsCompleted && guardedStandaloneVm.IsCompleted);
+
+        var guardPeek = new PeekViewModel(guardStore, clock);
+        var guardedPeekVm = guardPeek.Items.Single(i => i.Id == guardedParent.Id);
+        guardedPeekVm.IsCompleted = true;
+        Check("peek also refuses an incomplete parent and shows a hint",
+            !guardedParent.IsCompleted && !guardedPeekVm.IsCompleted && guardPeek.FooterText.Contains("子任务"),
+            $"footer={guardPeek.FooterText}");
+
+        var guardReminders = new ReminderCenter(guardStore, clock);
+        guardReminders.CheckNow();
+        var guardedReminder = guardReminders.Items.SingleOrDefault(i => i.TaskId == guardedParent.Id);
+        var reminderAccepted = guardReminders.Complete(guardedParent.Id);
+        Check("reminder completion is blocked while subtasks remain",
+            guardedReminder is { CanComplete: false } && guardedReminder.HasIncompleteSubtasks &&
+            !reminderAccepted && !guardedParent.IsCompleted &&
+            guardReminders.Items.Any(i => i.TaskId == guardedParent.Id),
+            $"accepted={reminderAccepted},canComplete={guardedReminder?.CanComplete}");
+
+        var openSubtask = guardedParent.Subtasks.Single(s => !s.IsDone);
+        guardVm.ToggleSubtask(guardedParent.Id, openSubtask.Id);
+        Check("completing the last subtask completes parent and clears its reminder",
+            guardedParent.IsCompleted && guardReminders.Items.All(i => i.TaskId != guardedParent.Id) &&
+            guardVm.Groups.SelectMany(g => g.Tasks).All(t => t.Id != guardedParent.Id));
+
         // ------------------------------------------------------------------ dark theme
         Section("Dark theme");
         var darkChoice = settingsVm.ThemeChoices.Single(c => c.Label == "深色");

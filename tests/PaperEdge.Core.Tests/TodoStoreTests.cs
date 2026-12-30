@@ -234,7 +234,7 @@ public class TodoStoreTests
     }
 
     [Fact]
-    public void SetCompleted_Parent_TogglesChildrenAndClearsReminder()
+    public void SetCompleted_ParentBlockedUntilSubtasksDone_ThenUncheckResetsChildren()
     {
         var (store, clock) = NewStore();
         var task = store.AddTask(new TaskDraft
@@ -246,13 +246,25 @@ public class TodoStoreTests
             Subtasks = { new Subtask { Title = "A" }, new Subtask { Title = "B" } },
         });
 
+        // Open subtasks block direct completion, without mutating tasks or adding an undo step.
         clock.Now = Now.AddMinutes(10);
-        Assert.True(store.SetCompleted(task.Id, true));
+        var undoCount = store.UndoCount;
+        Assert.False(store.SetCompleted(task.Id, true));
+        Assert.False(task.IsCompleted);
+        Assert.Null(task.CompletedAt);
+        Assert.All(task.Subtasks, s => Assert.False(s.IsDone));
+        Assert.NotNull(task.NextReminderAt);
+        Assert.Equal(undoCount, store.UndoCount);
+
+        // Completing every subtask auto-completes the parent and clears its reminder.
+        Assert.True(store.SetSubtaskDone(task.Id, task.Subtasks[0].Id, true));
+        Assert.True(store.SetSubtaskDone(task.Id, task.Subtasks[1].Id, true));
         Assert.True(task.IsCompleted);
         Assert.Equal(clock.Now, task.CompletedAt);
         Assert.All(task.Subtasks, s => Assert.True(s.IsDone));
         Assert.Null(task.NextReminderAt);
 
+        // Unchecking the completed parent reopens it and clears its subtasks.
         clock.Now = Now.AddMinutes(20);
         Assert.True(store.SetCompleted(task.Id, false));
         Assert.False(task.IsCompleted);
@@ -261,6 +273,16 @@ public class TodoStoreTests
         Assert.Null(task.NextReminderAt);
 
         Assert.False(store.SetCompleted(task.Id, false));
+    }
+
+    [Fact]
+    public void SetCompleted_TaskWithoutSubtasks_CanCompleteDirectly()
+    {
+        var (store, _) = NewStore();
+        var task = store.AddTask(QuickDraft("独立任务"));
+
+        Assert.True(store.SetCompleted(task.Id, true));
+        Assert.True(task.IsCompleted);
     }
 
     [Fact]

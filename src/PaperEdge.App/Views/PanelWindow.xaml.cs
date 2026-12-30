@@ -284,7 +284,11 @@ public partial class PanelWindow : Window
 
     private void ClearCompleted_Click(object sender, RoutedEventArgs e) => _vm?.ClearCompleted();
 
-    private void UndoNotice_Click(object sender, RoutedEventArgs e) => _vm?.UndoLast();
+    private void UndoNotice_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm is null || !_vm.IsUndoNoticeActionVisible) return;
+        _vm.UndoLast();
+    }
 
     // ------------------------------------------------------------------ task actions
 

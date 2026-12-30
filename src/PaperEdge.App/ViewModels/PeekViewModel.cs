@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Windows.Threading;
 using PaperEdge.App.Infrastructure;
 using PaperEdge.Core;
 
@@ -17,11 +18,18 @@ public sealed class PeekViewModel : ObservableObject
     private int _todayCount;
     private string _summaryText = "";
     private string _footerText = "";
+    private readonly DispatcherTimer _noticeTimer;
 
     public PeekViewModel(TodoStore store, Func<DateTimeOffset> clock)
     {
         _store = store;
         _clock = clock;
+        _noticeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _noticeTimer.Tick += (_, _) =>
+        {
+            _noticeTimer.Stop();
+            UpdateFooterText();
+        };
         _store.Changed += (_, _) => Refresh();
         Refresh();
     }
@@ -65,7 +73,14 @@ public sealed class PeekViewModel : ObservableObject
         {
             projectLookup.TryGetValue(task.ProjectId ?? "", out var project);
             var vm = new TaskItemVm(task, project, now, allowSubtaskExpansion: false);
-            vm.ToggleCompletedRequested = item => _store.SetCompleted(item.Id, item.IsCompleted);
+            vm.ToggleCompletedRequested = item =>
+            {
+                var current = _store.FindTask(item.Id);
+                if (current is null) return false;
+                var accepted = _store.SetCompleted(item.Id, item.IsCompleted);
+                if (!accepted && item.IsCompleted) ShowCompletionBlockedNotice(current);
+                return accepted;
+            };
             Items.Add(vm);
         }
 
@@ -73,15 +88,29 @@ public sealed class PeekViewModel : ObservableObject
         _overdueCount = counts.Overdue;
         _todayCount = counts.Today;
         SummaryText = BuildSummary();
-        FooterText = _total == 0 ? "点击记录第一条" : _total <= MaxPreviewItems ? "点击查看全部" : $"还有 {_total - MaxPreviewItems} 项 · 点击查看全部";
+        UpdateFooterText();
     }
 
     public void ToggleTask(string taskId)
     {
         var task = _store.FindTask(taskId);
         if (task is null) return;
-        _store.SetCompleted(taskId, !task.IsCompleted);
+        var target = !task.IsCompleted;
+        var accepted = _store.SetCompleted(taskId, target);
+        if (!accepted && target) ShowCompletionBlockedNotice(task);
     }
+
+    private void ShowCompletionBlockedNotice(TodoItem task)
+    {
+        var remaining = task.Subtasks.Count(s => !s.IsDone);
+        if (remaining == 0) return;
+        FooterText = $"还有 {remaining} 个子任务未完成，请先完成子任务";
+        _noticeTimer.Stop();
+        _noticeTimer.Start();
+    }
+
+    private void UpdateFooterText()
+        => FooterText = _total == 0 ? "点击记录第一条" : _total <= MaxPreviewItems ? "点击查看全部" : $"还有 {_total - MaxPreviewItems} 项 · 点击查看全部";
 
     private string BuildSummary()
     {

@@ -25,6 +25,7 @@ public sealed partial class PanelViewModel : ObservableObject
     private bool _isPinned;
     private bool _hasProjects;
     private bool _isUndoNoticeVisible;
+    private bool _isUndoNoticeActionVisible;
     private string _undoNoticeText = "";
     private string _dateText = "";
     private string _headerSummaryText = "";
@@ -44,6 +45,7 @@ public sealed partial class PanelViewModel : ObservableObject
         {
             _undoTimer.Stop();
             IsUndoNoticeVisible = false;
+            IsUndoNoticeActionVisible = false;
         };
         // UpcomingCollapsed keeps its historical name in persisted settings; it now controls
         // the "更晚" group.
@@ -157,6 +159,13 @@ public sealed partial class PanelViewModel : ObservableObject
     {
         get => _undoNoticeText;
         private set => SetProperty(ref _undoNoticeText, value);
+    }
+
+    /// <summary>Whether the notice carries an undo action (hidden for plain hints).</summary>
+    public bool IsUndoNoticeActionVisible
+    {
+        get => _isUndoNoticeActionVisible;
+        private set => SetProperty(ref _isUndoNoticeActionVisible, value);
     }
 
     public bool ShowMainInputs => !IsSearchOpen;
@@ -287,7 +296,22 @@ public sealed partial class PanelViewModel : ObservableObject
         if (task.ProjectId is not null) projectLookup.TryGetValue(task.ProjectId, out project);
         var expanded = _expandedSubtaskTasks.Contains(task.Id);
         var vm = new TaskItemVm(task, project, now, allowSubtaskExpansion, showCompletedBadge, expanded, canDrag);
-        vm.ToggleCompletedRequested = item => _store.SetCompleted(item.Id, item.IsCompleted);
+        vm.ToggleCompletedRequested = item =>
+        {
+            var current = _store.FindTask(item.Id);
+            if (current is null) return false;
+
+            var accepted = _store.SetCompleted(item.Id, item.IsCompleted);
+            if (!accepted && item.IsCompleted)
+            {
+                var remaining = current.Subtasks.Count(s => !s.IsDone);
+                if (remaining > 0)
+                {
+                    ShowNotice($"还有 {remaining} 个子任务未完成，请先完成子任务", allowUndo: false);
+                }
+            }
+            return accepted;
+        };
         foreach (var subtaskVm in vm.Subtasks)
         {
             subtaskVm.ToggleRequested = subtask => _store.SetSubtaskDone(subtask.TaskId, subtask.Id, subtask.IsDone);
@@ -355,7 +379,16 @@ public sealed partial class PanelViewModel : ObservableObject
     {
         var task = _store.FindTask(taskId);
         if (task is null) return;
-        _store.SetCompleted(taskId, !task.IsCompleted);
+        var target = !task.IsCompleted;
+        var accepted = _store.SetCompleted(taskId, target);
+        if (!accepted && target)
+        {
+            var remaining = task.Subtasks.Count(s => !s.IsDone);
+            if (remaining > 0)
+            {
+                ShowNotice($"还有 {remaining} 个子任务未完成，请先完成子任务", allowUndo: false);
+            }
+        }
     }
 
     public void ToggleSubtask(string taskId, string subtaskId)
@@ -395,9 +428,12 @@ public sealed partial class PanelViewModel : ObservableObject
         }
     }
 
-    private void ShowUndoNotice(string text)
+    private void ShowUndoNotice(string text) => ShowNotice(text, allowUndo: true);
+
+    private void ShowNotice(string text, bool allowUndo)
     {
         UndoNoticeText = text;
+        IsUndoNoticeActionVisible = allowUndo;
         IsUndoNoticeVisible = true;
         _undoTimer.Stop();
         _undoTimer.Start();
@@ -407,6 +443,7 @@ public sealed partial class PanelViewModel : ObservableObject
     {
         _undoTimer.Stop();
         IsUndoNoticeVisible = false;
+        IsUndoNoticeActionVisible = false;
     }
 
     private static string Shorten(string text, int max)
@@ -519,6 +556,8 @@ public sealed partial class PanelViewModel : ObservableObject
     private void _undoNoticeVisibleFieldReset()
     {
         _isUndoNoticeVisible = false;
+        _isUndoNoticeActionVisible = false;
         OnPropertyChanged(nameof(IsUndoNoticeVisible));
+        OnPropertyChanged(nameof(IsUndoNoticeActionVisible));
     }
 }

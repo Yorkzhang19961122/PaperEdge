@@ -109,7 +109,11 @@ public sealed class TaskItemVm : ObservableObject
     public string Id { get; }
     public string Title { get; }
 
-    /// <summary>Two-way binding source. Setting it requests the store to apply the new state.</summary>
+    /// <summary>
+    /// Two-way binding source. Setting it requests the store to apply the new state; if the
+    /// store rejects the change (for example, a parent with open subtasks), the checkbox
+    /// reverts to the previous value.
+    /// </summary>
     public bool IsCompleted
     {
         get => _isCompleted;
@@ -118,11 +122,16 @@ public sealed class TaskItemVm : ObservableObject
             if (_isCompleted == value) return;
             _isCompleted = value;
             OnPropertyChanged();
-            ToggleCompletedRequested?.Invoke(this);
+            var accepted = ToggleCompletedRequested?.Invoke(this) ?? false;
+            if (!accepted && _isCompleted == value)
+            {
+                _isCompleted = !value;
+                OnPropertyChanged();
+            }
         }
     }
 
-    public Action<TaskItemVm>? ToggleCompletedRequested { get; set; }
+    public Func<TaskItemVm, bool>? ToggleCompletedRequested { get; set; }
 
     public bool IsStarred { get; }
     public Priority Priority { get; }

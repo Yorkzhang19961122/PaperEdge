@@ -92,9 +92,14 @@
                                                 <Button Style="{StaticResource SecondaryButtonStyle}" Content="稍后 1 小时" FontSize="11" Padding="8,3" Margin="5,0,0,0"
                                                         Click="Snooze60_Click" AutomationProperties.Name="稍后 1 小时提醒" />
                                                 <Button Style="{StaticResource PrimaryButtonStyle}" Content="完成" FontSize="11" Padding="11,4" Margin="6,0,0,0"
-                                                        Click="Complete_Click" AutomationProperties.Name="完成待办" />
+                                                        Click="Complete_Click" AutomationProperties.Name="完成待办"
+                                                        IsEnabled="{Binding CanComplete}" ToolTip="{Binding CompletionHint}"
+                                                        ToolTipService.ShowOnDisabled="True" />
                                             </StackPanel>
                                         </Grid>
+                                        <TextBlock Text="{Binding CompletionHint}" FontSize="10.5" Foreground="{DynamicResource TextMuted}"
+                                                   TextWrapping="Wrap" Margin="0,5,0,0"
+                                                   Visibility="{Binding HasIncompleteSubtasks, Converter={StaticResource BoolToVisibility}}" />
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>

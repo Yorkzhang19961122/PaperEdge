@@ -1068,7 +1068,8 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="{Binding UndoNoticeText}" FontSize="12" Foreground="{DynamicResource ToastFg}" VerticalAlignment="Center" />
                         <Button Style="{StaticResource PillButtonStyle}" Content="撤销" Foreground="{DynamicResource ToastFg}" FontWeight="SemiBold"
-                                FontSize="12" Padding="8,3" Margin="8,0,0,0" Click="UndoNotice_Click" />
+                                FontSize="12" Padding="8,3" Margin="8,0,0,0" Click="UndoNotice_Click"
+                                Visibility="{Binding IsUndoNoticeActionVisible, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
                 </Border>
             </Grid>

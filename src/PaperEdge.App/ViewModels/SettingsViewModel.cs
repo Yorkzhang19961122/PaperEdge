@@ -96,7 +96,7 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
     }
 
     public string DataDirectory { get; }
-    public string Version => "纸边待办 1.0.17";
+    public string Version => "纸边待办 1.0.18";
 
     public ObservableCollection<ChoiceVm> ThemeChoices { get; } = new();
     public ObservableCollection<ProjectRowVm> ProjectRows { get; } = new();
